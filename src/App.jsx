@@ -2,6 +2,8 @@ import React, { createContext, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import emailjs from "@emailjs/browser";
 
+import { useAuth, ProtectedRoute } from "./context/AuthContext.jsx";
+
 import Home from "./pages/Home.jsx";
 import Navbar from "./pages/Navbar.jsx";
 import Dropdown from "./assets/Dropdown.png";
@@ -41,6 +43,8 @@ import Kundenansicht from "./pages/Kundenansicht.jsx";
 export const ThemeContext = createContext();
 
 function MainContent() {
+    const { currentUser, isAuthenticated, login, register, logout } = useAuth();
+
     const [showBanner, setShowBanner] = useState(false);
     const [showPreferencesModal, setShowPreferencesModal] = useState(false);
     const [cookiePrefs, setCookiePrefs] = useState({
@@ -50,6 +54,50 @@ function MainContent() {
     });
     const [language, setLanguage] = useState("de");
     const navigate = useNavigate();
+
+    // Auth-Modal State für geschützte Admin-Routen
+    const [authModalMode, setAuthModalMode] = useState(null); // null | 'login' | 'register'
+    const [authEmail, setAuthEmail] = useState("");
+    const [authPassword, setAuthPassword] = useState("");
+    const [authName, setAuthName] = useState("");
+    const [authError, setAuthError] = useState("");
+
+    const openAuthModal = (mode = 'login') => {
+        setAuthError("");
+        setAuthModalMode(mode);
+    };
+
+    const handleAuthSubmit = (e) => {
+        e.preventDefault();
+        setAuthError("");
+
+        if (authModalMode === 'login') {
+            const res = login(authEmail, authPassword);
+            if (!res.ok) {
+                setAuthError(res.error);
+                return;
+            }
+            setAuthModalMode(null);
+            setAuthEmail("");
+            setAuthPassword("");
+        } else if (authModalMode === 'register') {
+            const res = register({
+                kundenTyp: 'Administrator',
+                firmaOderName: authName || 'Admin',
+                immobilienObjekt: '',
+                email: authEmail,
+                password: authPassword
+            });
+            if (!res.ok) {
+                setAuthError(res.error);
+                return;
+            }
+            setAuthModalMode(null);
+            setAuthEmail("");
+            setAuthPassword("");
+            setAuthName("");
+        }
+    };
 
     // Refs für Newsletter-Formular
     const nameInputRef = useRef(null);
@@ -195,7 +243,45 @@ function MainContent() {
                 </div>
             </div>
 
-            <div style={{ padding: '10px 20px', backgroundColor: '#222', display: 'flex', justifyContent: 'flex-end', color: 'orange' }}>
+            <div style={{ padding: '10px 20px', backgroundColor: '#222', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px', color: 'orange' }}>
+                {isAuthenticated && (
+                    <span style={{ fontSize: '12px', color: '#ccc' }}>
+                        {currentUser?.email} ({currentUser?.kundenTyp})
+                    </span>
+                )}
+                {isAuthenticated ? (
+                    <button
+                        type="button"
+                        onClick={logout}
+                        style={{
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            border: '1px solid #e62b2b',
+                            backgroundColor: 'transparent',
+                            color: '#ff7b7b',
+                            cursor: 'pointer',
+                            fontSize: '12px'
+                        }}
+                    >
+                        Logout
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => openAuthModal('login')}
+                        style={{
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            border: '1px solid #555',
+                            backgroundColor: '#333',
+                            color: '#fff',
+                            cursor: 'pointer',
+                            fontSize: '12px'
+                        }}
+                    >
+                        Admin Login
+                    </button>
+                )}
                 <LanguageSwitcher lang={language} onLanguageChange={setLanguage} />
             </div>
 
@@ -219,21 +305,155 @@ function MainContent() {
                         <Route path="/calculator" element={<Calculator lang={language} />} />
                         <Route path="/chatinput" element={<ChatInput lang={language} />} />
                         <Route path="/chatmessage" element={<ChatMessages lang={language} />} />
-                        <Route path="/seo" element={<SEO lang={language} />} />
-                        <Route path="/imobilieninserate" element={<Imobilieninserate lang={language}/>}/>
-                        <Route path="/imobiliaportale" element={<ImobiliaPortale lang={language} />}/>
-                        <Route path="/customers" element={<Customers lang={language} />}/>
-                        <Route path="/imobilienfilter" element={<ImobilienfilterBar lang={language} />}/>
-                        <Route path="/customerdashboard" element={<KundenVergleich lang={language} />}/>
-                        <Route path="/maklerdashboard" element={<MaklerDashboard lang={language} />}/>
 
-
-
+                        {/* Nur für Administratoren zugängliche Routen */}
+                        <Route
+                            path="/seo"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <SEO lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/imobilieninserate"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <Imobilieninserate lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/imobiliaportale"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <ImobiliaPortale lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/customers"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <Customers lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/imobilienfilter"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <ImobilienfilterBar lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/customerdashboard"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <KundenVergleich lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/maklerdashboard"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <MaklerDashboard lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
 
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </div>
             </main>
+
+            {/* Login / Registrierung Modal für geschützte Routen */}
+            {authModalMode && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.78)',
+                        zIndex: 9999,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '16px'
+                    }}
+                >
+                    <form
+                        onSubmit={handleAuthSubmit}
+                        style={{
+                            backgroundColor: '#1b1b1b',
+                            color: '#ffffff',
+                            border: '1px solid #3a3a3a',
+                            borderRadius: '10px',
+                            maxWidth: '420px',
+                            width: '100%',
+                            padding: '24px',
+                            display: 'grid',
+                            gap: '12px'
+                        }}
+                    >
+                        <h3 style={{ margin: 0 }}>
+                            {authModalMode === 'login' ? 'Administrator Login' : 'Admin-Konto registrieren'}
+                        </h3>
+
+                        {authError && (
+                            <p style={{ margin: 0, color: '#ff6b6b', fontSize: '13px' }}>{authError}</p>
+                        )}
+
+                        {authModalMode === 'register' && (
+                            <input
+                                type="text"
+                                placeholder="Name / Firma"
+                                value={authName}
+                                onChange={(e) => setAuthName(e.target.value)}
+                                required
+                                style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #444', backgroundColor: '#111', color: '#fff' }}
+                            />
+                        )}
+
+                        <input
+                            type="email"
+                            placeholder="E-Mail-Adresse"
+                            value={authEmail}
+                            onChange={(e) => setAuthEmail(e.target.value)}
+                            required
+                            style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #444', backgroundColor: '#111', color: '#fff' }}
+                        />
+
+                        <input
+                            type="password"
+                            placeholder="Passwort"
+                            value={authPassword}
+                            onChange={(e) => setAuthPassword(e.target.value)}
+                            required
+                            style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #444', backgroundColor: '#111', color: '#fff' }}
+                        />
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                            <button
+                                type="button"
+                                onClick={() => setAuthModalMode(null)}
+                                style={{ padding: '8px 14px', borderRadius: '6px', cursor: 'pointer' }}
+                            >
+                                Abbrechen
+                            </button>
+                            <button
+                                type="submit"
+                                style={{ padding: '8px 14px', borderRadius: '6px', backgroundColor: '#e62b2b', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                            >
+                                {authModalMode === 'login' ? 'Einloggen' : 'Registrieren'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* Cookie Banner */}
             {showBanner && (

@@ -1,10 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
-import { createRoot } from 'react-dom/client';
-import { HelmetProvider } from 'react-helmet-async';
 import { Lock } from 'lucide-react';
-import  App from '../App.jsx';
-
-
 
 const STORAGE_USERS_KEY = 'titocci_kunden';
 const STORAGE_CURRENT_USER_KEY = 'titocci_current_user';
@@ -29,10 +24,6 @@ const readStoredCurrentUser = () => {
     }
 };
 
-/**
- * Clientseitiger AuthProvider (ohne Backend):
- * Verwaltet Session & Kundenkonten im localStorage für UI-Zugangssteuerung.
- */
 export const AuthProvider = ({ children }) => {
     const [currentUser, setCurrentUser] = useState(readStoredCurrentUser);
     const [routeGuardEnabled, setRouteGuardEnabled] = useState(true);
@@ -142,20 +133,30 @@ export const useAuth = () => {
     return ctx;
 };
 
-/**
- * Reine Frontend-ProtectedRoute:
- * Schützt UI-Bereiche im Browser (kein Ersatz für Backend-Authentifizierung).
- */
-export const ProtectedRoute = ({ allowedTypes = [], onRequireAuth, fallback = null, children }) => {
+export const ProtectedRoute = ({
+                                   allowedTypes = [],
+                                   adminOnly = false,
+                                   onRequireAuth,
+                                   fallback = null,
+                                   children
+                               }) => {
     const { currentUser, isAuthenticated, routeGuardEnabled } = useAuth();
 
     if (!routeGuardEnabled) {
         return <>{children}</>;
     }
 
-    const isAuthorized =
-        isAuthenticated &&
-        (allowedTypes.length === 0 || allowedTypes.includes(currentUser.kundenTyp));
+    const isAdminUser =
+        currentUser?.role === 'admin' ||
+        currentUser?.isAdmin === true ||
+        currentUser?.kundenTyp === 'Administrator' ||
+        currentUser?.kundenTyp === 'Admin';
+
+    const matchesType =
+        allowedTypes.length === 0 ||
+        (currentUser?.kundenTyp && allowedTypes.includes(currentUser.kundenTyp));
+
+    const isAuthorized = isAuthenticated && (adminOnly ? isAdminUser : matchesType);
 
     if (isAuthorized) {
         return <>{children}</>;
@@ -194,13 +195,13 @@ export const ProtectedRoute = ({ allowedTypes = [], onRequireAuth, fallback = nu
             </div>
             <h2 style={{ margin: '0 0 8px', fontSize: '1.2rem' }}>
                 {isAuthenticated
-                    ? 'Fehlende Berechtigung für diesen Bereich'
-                    : 'Geschützter Kunden- & Kalkulationsbereich'}
+                    ? 'Fehlende Administrator-Berechtigung'
+                    : 'Geschützter Administrator-Bereich'}
             </h2>
             <p style={{ margin: '0 auto 18px', maxWidth: '540px', color: '#bbb', fontSize: '14px', lineHeight: 1.5 }}>
                 {isAuthenticated
-                    ? `Ihr Konto (${currentUser.kundenTyp}) ist für diese Ansicht nicht freigeschaltet.`
-                    : 'Bitte melden Sie sich mit Ihrem Kundenkonto an oder registrieren Sie ein Konto, um Kalkulator, Richtpreise und Direkt-Buchung zu nutzen.'}
+                    ? `Ihr Konto (${currentUser?.kundenTyp || currentUser?.email}) hat keine Administratorrechte für diesen Bereich.`
+                    : 'Bitte melden Sie sich mit Ihrem Administrator-Konto an oder registrieren Sie ein Konto, um diesen Bereich zu nutzen.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <button
@@ -240,18 +241,4 @@ export const ProtectedRoute = ({ allowedTypes = [], onRequireAuth, fallback = nu
     );
 };
 
-const rootElement = document.getElementById('root');
-
-if (!rootElement) {
-    throw new Error('Das Element #root wurde in index.html nicht gefunden.');
-}
-
-createRoot(rootElement).render(
-    <React.StrictMode>
-        <HelmetProvider>
-            <AuthProvider>
-                <App />
-            </AuthProvider>
-        </HelmetProvider>
-    </React.StrictMode>
-);
+export default AuthContext;
