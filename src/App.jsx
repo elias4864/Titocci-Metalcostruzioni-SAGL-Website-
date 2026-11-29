@@ -39,6 +39,8 @@ import './Styles/App.css';
 import ChatInput from "./pages/ChatInput.jsx";
 import ChatMessages from "./pages/ChatMessages.jsx";
 import Kundenansicht from "./pages/Kundenansicht.jsx";
+import PasswordChecklist from "react-password-checklist";
+
 
 export const ThemeContext = createContext();
 
@@ -61,6 +63,9 @@ function MainContent() {
     const [authPassword, setAuthPassword] = useState("");
     const [authName, setAuthName] = useState("");
     const [authError, setAuthError] = useState("");
+    const [password, setPassword] = useState("");
+    const [passwordAgain, setPasswordAgain] = useState("");
+    const [isPasswordValid, setIsPasswordValid] = useState(false);
 
     const openAuthModal = (mode = 'login') => {
         setAuthError("");
@@ -435,6 +440,24 @@ function MainContent() {
                             required
                             style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #444', backgroundColor: '#111', color: '#fff' }}
                         />
+
+
+
+                        <PasswordChecklist
+                            rules={[
+                                "minLength",
+                                "specialChar",
+                                "number",
+                                "capital",
+                                "match",
+                            ]}
+                            minLength={5}
+                            value={authPassword}
+                            valueAgain={authPassword}
+                            onChange={(isValid) => setIsPasswordValid(isValid)}
+                        />
+
+
 
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
                             <button
