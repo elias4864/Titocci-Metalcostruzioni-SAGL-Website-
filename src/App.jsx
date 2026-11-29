@@ -31,6 +31,8 @@ import MaklerDashboard from './components/MaklerDashboard.jsx';
 import ImobiliaPortale from "./pages/ImobiliaPortale.jsx";
 
 import Facebook from "./assets/Facebook.png";
+import validator from "validator";
+
 import Instagram from "./assets/Insagram.jfif";
 import Google from "./assets/Google.png";
 import Verifizierungbild from "./assets/Verifizierung.gif";
@@ -66,18 +68,39 @@ function MainContent() {
     const [password, setPassword] = useState("");
     const [passwordAgain, setPasswordAgain] = useState("");
     const [isPasswordValid, setIsPasswordValid] = useState(false);
+    const [emailError, setEmailError] = useState("");
 
     const openAuthModal = (mode = 'login') => {
         setAuthError("");
         setAuthModalMode(mode);
     };
 
+    const validateAuthEmailValue = (rawEmail) => {
+        const trimmed = String(rawEmail || "").trim();
+        if (!trimmed) {
+            setEmailError("");
+            return false;
+        }
+        if (validator.isEmail(trimmed)) {
+            setEmailError("Gültige E-Mail-Adresse");
+            return true;
+        }
+        setEmailError("Bitte eine gültige E-Mail-Adresse eingeben!");
+        return false;
+    };
+
     const handleAuthSubmit = (e) => {
         e.preventDefault();
         setAuthError("");
 
+        const trimmedAuthEmail = authEmail.trim();
+        if (!validateAuthEmailValue(trimmedAuthEmail)) {
+            setAuthError("Bitte gib eine gültige E-Mail-Adresse ein.");
+            return;
+        }
+
         if (authModalMode === 'login') {
-            const res = login(authEmail, authPassword);
+            const res = login(trimmedAuthEmail, authPassword);
             if (!res.ok) {
                 setAuthError(res.error);
                 return;
@@ -85,12 +108,13 @@ function MainContent() {
             setAuthModalMode(null);
             setAuthEmail("");
             setAuthPassword("");
+            setEmailError("");
         } else if (authModalMode === 'register') {
             const res = register({
                 kundenTyp: 'Administrator',
                 firmaOderName: authName || 'Admin',
                 immobilienObjekt: '',
-                email: authEmail,
+                email: trimmedAuthEmail,
                 password: authPassword
             });
             if (!res.ok) {
@@ -101,6 +125,7 @@ function MainContent() {
             setAuthEmail("");
             setAuthPassword("");
             setAuthName("");
+            setEmailError("");
         }
     };
 
@@ -196,6 +221,11 @@ function MainContent() {
 
         if (formData.email.length < 8) {
             alert("Bitte eine gültige E-Mail eingeben");
+            return;
+        }
+
+        if (!formData.email.trim() || !validator.isEmail(formData.email.trim())) {
+            alert("Bitte eine gültige E-Mail-Adresse eingeben");
             return;
         }
 
@@ -665,14 +695,33 @@ function MainContent() {
                             placeholder="elias.kaiser@gmx.ch"
                             ref={emailInputRef}
                             value={formData.email}
-                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setFormData((prev) => ({ ...prev, email: val }));
+                                validateAuthEmailValue(val);
+                            }}
                             onFocus={() => {
                                 setFocusedField('email');
                                 scrollToInput(emailInputRef);
                             }}
-                            onBlur={() => setFocusedField(null)}
+                            onBlur={(e) => {
+                                setFocusedField(null);
+                                validateAuthEmailValue(e.target.value);
+                            }}
                             style={getInputStyle('email')}
                         />
+
+                        {emailError && (
+                            <p
+                                style={{
+                                    margin: '6px 0 0',
+                                    fontSize: '12px',
+                                    color: validator.isEmail(authEmail.trim()) ? '#4ade80' : '#ff6b6b'
+                                }}
+                            >
+                                {emailError}
+                            </p>
+                        )}
                         <span><label><b>Nachricht:*</b></label>
                             <textarea
                                 id="message"
