@@ -1,12 +1,129 @@
-/* Der 4. Ghost-Bereich nimmt gleich viel Platz ein */
-.ghost-1, .ghost-2, .ghost-3, .ghost-4 {
-    flex: 1;
-    height: 100%;
-    cursor: pointer;
-    z-index: 2;
+
+/* =========================================
+   THEME 4 – ORANGE
+   Modernes Orange / Anthrazit / Creme
+========================================= */
+
+.theme-4-main {
+    --orange: #ff8c32;
+    --orange-dark: #e66c16;
+    --orange-light: #ffb36b;
+    --background: #fff3e8;
+    --surface: #ffffff;
+    --text: #35251c;
+    --border: #f2c49e;
+
+    background: linear-gradient(135deg, #fff0e1, #ffd2ad);
+    color: var(--text);
 }
 
-/* Die 4. Position für den Toggle-Schieber (Passe die Pixelwerte je nach Breite deines Containers an) */
-.toggle-position-4 {
-    transform: translateX(66px); /* Erhöhe diesen Wert falls der Schieber bei 4 zu weit links/rechts sitzt */
+/* Header */
+
+.theme-4-header-logo {
+    color: #e66c16;
+}
+
+.theme-4-header-switch-prompt {
+    color: #a84c0b;
+}
+
+.theme-4-header-switch-position {
+    color: #a84c0b;
+}
+
+/* Theme-Schalter */
+
+.theme-4-header-switch-container {
+    background: #f6c49e;
+    border: 2px solid #e98a43;
+}
+
+.theme-4-header-switch-toggle {
+    background: linear-gradient(
+            135deg,
+            #ffad5c,
+            #e66c16
+    );
+    box-shadow: 0 3px 8px rgba(180, 79, 12, 0.35);
+}
+
+/* Aktive Position 4 */
+
+.theme-4-header-switch-toggle.toggle-position-4 {
+    background: linear-gradient(
+            135deg,
+            #ffb36b,
+            #e66c16
+    );
+}
+
+/* Display */
+
+.theme-4-display {
+    background: linear-gradient(
+            145deg,
+            #fffaf5,
+            #ffe1c8
+    );
+    color: #71340d;
+    border: 2px solid #f0b17d;
+    box-shadow: inset 0 2px 8px rgba(180, 79, 12, 0.08);
+}
+
+/* Keypad */
+
+.theme-4-keypad {
+    background: #fff0e4;
+    border: 2px solid #f2c49e;
+    border-radius: 15px;
+}
+
+/* Allgemeine Tasten */
+
+.theme-4-keypad button {
+    background: #ffffff;
+    color: #71340d;
+    border: 1px solid #efc09b;
+    box-shadow: 0 3px 5px rgba(130, 65, 20, 0.12);
+    transition: all 0.2s ease;
+}
+
+.theme-4-keypad button:hover {
+    background: #ffe0c5;
+    transform: translateY(-2px);
+}
+
+.theme-4-keypad button:active {
+    transform: scale(0.96);
+}
+
+/* Orange Operator-Tasten */
+
+.theme-4-keypad button.operator,
+.theme-4-keypad button[data-type="operator"] {
+    background: #ff9b45;
+    color: #ffffff;
+    border-color: #e87520;
+}
+
+/* Gleich-Taste */
+
+.theme-4-keypad button.equals,
+.theme-4-keypad button[data-type="equals"] {
+    background: linear-gradient(
+            135deg,
+            #ff9b45,
+            #e66c16
+    );
+    color: #ffffff;
+    border: none;
+}
+
+/* Löschen und Reset */
+
+.theme-4-keypad button.delete,
+.theme-4-keypad button.reset {
+    background: #71340d;
+    color: #ffffff;
+    border-color: #71340d;
 }
