@@ -208,6 +208,8 @@ function Home({ lang }) {
                             <li><Link to="/imobilieninserate" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', borderBottom: '3px solid #e62b2b', paddingBottom: '4px' }}>Imobilieninserate</Link></li>
                             <li><Link to="/imobilienfilter" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', borderBottom: '3px solid #e62b2b', paddingBottom: '4px' }}>Imobilienfilter</Link></li>
                             <li><Link to="/customerdashboard" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', borderBottom: '3px solid #e62b2b', paddingBottom: '4px' }}>Kundenvergleich Dashboard</Link></li>
+                            <li><Link to="/customers" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', borderBottom: '3px solid #e62b2b', paddingBottom: '4px' }}>Kundenansicht</Link></li>
+
                             <li><Link to="/maklerdashboard" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', borderBottom: '3px solid #e62b2b', paddingBottom: '4px' }}>Maklerdashboard</Link></li>
 
 
