@@ -14,6 +14,7 @@ import RedFacebook from "../assets/Redfacebook.jfif";
 import RedGoogleMaps from "../assets/RedGoogleMaps.jfif";
 import ReCAPTCHA from "react-google-recaptcha";
 import SEO from '../pages/SEO.jsx';
+import validator from 'validator';
 
 const heroOverlayStyle = {
     position: 'absolute',
@@ -67,6 +68,7 @@ function Contatti({ lang: externalLang }) {
     });
     const [isHovered, setIsHovered] = useState(false);
     const [captchaToken, setCaptchaToken] = useState(null);
+    const [emailError, setEmailError] = useState("");
 
     const emailInputRef = useRef(null);
     const recaptchaRef = useRef(null);
@@ -76,6 +78,20 @@ function Contatti({ lang: externalLang }) {
     const personRef = useRef(null);
     const appointmentReasonRef = useRef(null);
     const containerRef = useRef(null);
+
+    const validateEmailValue = (rawValue) => {
+        const trimmed = String(rawValue || "").trim();
+        if (!trimmed) {
+            setEmailError("");
+            return false;
+        }
+        if (validator.isEmail(trimmed)) {
+            setEmailError("Gültige E-Mail-Adresse");
+            return true;
+        }
+        setEmailError("Bitte eine gültige E-Mail-Adresse eingeben!");
+        return false;
+    };
 
     const scrollToInput = (inputRef) => {
         if (inputRef && inputRef.current) {
@@ -87,10 +103,16 @@ function Contatti({ lang: externalLang }) {
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
-        setFormData({
-            ...formData,
-            [name]: type === 'checkbox' ? checked : value
-        });
+        const nextValue = type === 'checkbox' ? checked : value;
+
+        setFormData((prev) => ({
+            ...prev,
+            [name]: nextValue
+        }));
+
+        if (name === 'email') {
+            validateEmailValue(nextValue);
+        }
     };
 
     const handleChangeCaptcha = (token) => {
@@ -128,6 +150,16 @@ function Contatti({ lang: externalLang }) {
                 }
                 alert("Bitte fülle alle Pflichtfelder aus!");
                 throw new Error("Pflichtfelder fehlen.");
+            }
+
+            if (!validator.isEmail(formData.email.trim())) {
+                setEmailError("Bitte eine gültige E-Mail-Adresse eingeben!");
+                if (emailInputRef.current) {
+                    emailInputRef.current.focus();
+                    scrollToInput(emailInputRef);
+                }
+                alert("Bitte gib eine gültige E-Mail-Adresse ein!");
+                throw new Error("Ungültige E-Mail-Adresse.");
             }
 
             if (formData.isAppointment && (!formData.appointmentDate || !formData.appointmentTime)) {
@@ -186,6 +218,7 @@ function Contatti({ lang: externalLang }) {
                 email: '',
                 messaggio: '',
                 privacy: false,
+                checkbox: '',
                 turnstileToken: '',
                 isAppointment: false,
                 appointmentDate: '',
@@ -193,6 +226,7 @@ function Contatti({ lang: externalLang }) {
                 appointmentReason: '',
                 person: ''
             });
+            setEmailError("");
 
             setCaptchaToken(null);
             if (recaptchaRef.current) {
@@ -337,9 +371,13 @@ function Contatti({ lang: externalLang }) {
                                 }}
                             />
                         </div>
+
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.85rem', color: '#666', marginBottom: '5px' }}>Email*</label>
+                            <label htmlFor="contact-email" style={{ display: 'block', fontSize: '0.85rem', color: '#666', marginBottom: '5px' }}>
+                                Email*
+                            </label>
                             <input
+                                id="contact-email"
                                 ref={emailInputRef}
                                 type="email"
                                 name="email"
@@ -347,6 +385,7 @@ function Contatti({ lang: externalLang }) {
                                 required
                                 placeholder="alex@gmail.com"
                                 onChange={handleChange}
+                                onBlur={(e) => validateEmailValue(e.target.value)}
                                 onFocus={() => scrollToInput(emailInputRef)}
                                 style={{
                                     width: '100%',
@@ -357,6 +396,17 @@ function Contatti({ lang: externalLang }) {
                                     boxSizing: 'border-box'
                                 }}
                             />
+                            {emailError && (
+                                <p
+                                    style={{
+                                        marginTop: '6px',
+                                        fontSize: '0.875rem',
+                                        color: validator.isEmail(formData.email.trim()) ? '#15803d' : '#dc2626',
+                                    }}
+                                >
+                                    {emailError}
+                                </p>
+                            )}
                         </div>
 
                         {/* Terminvereinbarungs-Box */}
@@ -582,25 +632,26 @@ function Contatti({ lang: externalLang }) {
 
                     <div className="footer-social-icons" style={{ display: 'flex', gap: '15px', borderRadius: '50px' }}>
                         <a className="img-facebook" href="https://www.facebook.com/people/Titocci-Metalcostruzioni-Sagl/100063745770320/#" target="_blank" rel="noreferrer">
-                            <img src={RedFacebook} alt="Facebook Icon" style={{ width: '30px', height: '30px', objectFit: 'contain' }} />
+                            <img src={RedFacebook} alt="Facebook Icon" style={{ width: '30px', height: '30px', objectFit: 'cover', borderRadius: '50%' }} />
                         </a>
-                        <a className="img-google" href="https://www.google.com/maps/place/Titocci+Metalcostruzioni+SAGL/@46.2040504,8.7647245,17z/data=!3m1!4b1!4m5!3m4!1s0x4785b75776b14f6b:0x1a856f78a38373de!8m2!3d46.2040504!4d8.7669132" target="_blank" rel="noreferrer">
-                            <img src={RedGoogleMaps} alt="Google Maps Icon" style={{ width: '30px', height: '30px', objectFit: 'contain' }} />
+                        <a href="#map-section">
+                            <img src={RedGoogleMaps} alt="Google Maps Icon" style={{ width: '30px', height: '30px', objectFit: 'cover', borderRadius: '50%' }} />
                         </a>
                     </div>
-
-                    <section className="footer-section map-section" style={{ width: '100%', marginTop: '30px', overflow: 'hidden' }}>
-                        <iframe
-                            src={mapUrl}
-                            className="maps-full"
-                            allowFullScreen=""
-                            loading="lazy"
-                            referrerPolicy="strict-origin-when-cross-origin"
-                            title="Google Maps Standort"
-                            style={{ width: '100%', height: '400px', border: 0 }}
-                        ></iframe>
-                    </section>
                 </div>
+            </div>
+
+            {/* Google Maps Embed */}
+            <div id="map-section" style={{ width: '100%', height: '420px', marginTop: '20px' }}>
+                <iframe
+                    title="Titocci Metalcostruzioni SAGL Standort"
+                    src={mapUrl}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                />
             </div>
         </div>
     );
