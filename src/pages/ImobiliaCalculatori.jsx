@@ -121,6 +121,101 @@ export default function HousePriceCalculator() {
     const currentYear = new Date().getFullYear();
     const currentGroesse = useMemo(() => getGroesseCategory(Number(qm) || 0), [qm]);
 
+
+
+    const [panoramaUrl, setPanoramaUrl] = useState(null);
+    const [panoramaName, setPanoramaName] = useState('');
+    const [panoramaError, setPanoramaError] = useState('');
+    const [show360Preview, setShow360Preview] = useState(false);
+    const [yaw, setYaw] = useState(0);       // Horizontaler Blickwinkel (-180 bis 180°)
+    const [pitch, setPitch] = useState(0);     // Vertikaler Blickwinkel (-35 bis 35°)
+    const [zoom, setZoom] = useState(1);       // Zoomfaktor (1.0 bis 2.2)
+
+    const dragStateRef = useRef({ dragging: false, startX: 0, startY: 0, startYaw: 0, startPitch: 0 });
+    const panoramaInputRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (panoramaUrl && panoramaUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(panoramaUrl);
+            }
+        };
+    }, [panoramaUrl]);
+
+
+
+
+    const handlePanoramaUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const isImage = file.type.startsWith('image/');
+        if (!isImage) {
+            setPanoramaError('Bitte wähle ein Panorama-Bild (JPG, PNG oder WebP) aus.');
+            return;
+        }
+
+        if (file.size > 15 * 1024 * 1024) {
+            setPanoramaError('Das 360°-Panorama darf maximal 15 MB gross sein.');
+            return;
+        }
+
+        if (panoramaUrl && panoramaUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(panoramaUrl);
+        }
+
+        const nextUrl = URL.createObjectURL(file);
+        setPanoramaError('');
+        setPanoramaName(file.name);
+        setPanoramaUrl(nextUrl);
+        setShow360Preview(true);
+        setYaw(0);
+        setPitch(0);
+        setZoom(1);
+    };
+
+    const handleRemovePanorama = () => {
+        if (panoramaUrl && panoramaUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(panoramaUrl);
+        }
+        setPanoramaUrl(null);
+        setPanoramaName('');
+        setPanoramaError('');
+        setShow360Preview(false);
+        setYaw(0);
+        setPitch(0);
+        setZoom(1);
+        if (panoramaInputRef.current) {
+            panoramaInputRef.current.value = '';
+        }
+    };
+
+    const handlePointerDown360 = (e) => {
+        dragStateRef.current = {
+            dragging: true,
+            startX: e.clientX,
+            startY: e.clientY,
+            startYaw: yaw,
+            startPitch: pitch,
+        };
+    };
+
+    const handlePointerMove360 = (e) => {
+        if (!dragStateRef.current.dragging) return;
+        const dx = e.clientX - dragStateRef.current.startX;
+        const dy = e.clientY - dragStateRef.current.startY;
+
+        const nextYaw = (((dragStateRef.current.startYaw - dx * 0.25) + 180) % 360 + 360) % 360 - 180;
+        const nextPitch = Math.max(-35, Math.min(35, dragStateRef.current.startPitch + dy * 0.18));
+
+        setYaw(nextYaw);
+        setPitch(nextPitch);
+    };
+
+    const handlePointerUp360 = () => {
+        dragStateRef.current.dragging = false;
+    };
+
     const setPdfObjectUrl = (nextUrl) => {
         if (pdfUrlRef.current) {
             URL.revokeObjectURL(pdfUrlRef.current);
@@ -894,6 +989,132 @@ export default function HousePriceCalculator() {
                                 >
                                     Entfernen
                                 </button>
+                            </div>
+                        )}
+                    </div>
+
+
+                    <div style={{ marginTop: '16px', padding: '14px', border: '1px solid #d1d5db', borderRadius: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <strong>360°-Immobilien-Preview</strong>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => panoramaInputRef.current?.click()}
+                                    style={{ padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                                >
+                                    360°-Panorama laden
+                                </button>
+                                {panoramaUrl && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShow360Preview((prev) => !prev)}
+                                            style={{ padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                                        >
+                                            {show360Preview ? 'Vorschau ausblenden' : 'Vorschau anzeigen'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleRemovePanorama}
+                                            style={{ padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+                                        >
+                                            Entfernen
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+
+                        <input
+                            ref={panoramaInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handlePanoramaUpload}
+                            style={{ display: 'none' }}
+                        />
+
+                        {panoramaError && (
+                            <p style={{ color: '#dc2626', marginTop: '8px', fontSize: '0.9rem' }}>{panoramaError}</p>
+                        )}
+
+                        {panoramaName && (
+                            <p style={{ marginTop: '8px', fontSize: '0.875rem', color: '#4b5563' }}>
+                                Datei: <strong>{panoramaName}</strong> · Blickwinkel: {Math.round(yaw)}° / {Math.round(pitch)}° · Zoom: {zoom.toFixed(1)}x
+                            </p>
+                        )}
+
+                        {show360Preview && panoramaUrl && (
+                            <div style={{ marginTop: '12px' }}>
+                                <div
+                                    onPointerDown={handlePointerDown360}
+                                    onPointerMove={handlePointerMove360}
+                                    onPointerUp={handlePointerUp360}
+                                    onPointerLeave={handlePointerUp360}
+                                    style={{
+                                        position: 'relative',
+                                        height: '320px',
+                                        width: '100%',
+                                        overflow: 'hidden',
+                                        borderRadius: '8px',
+                                        cursor: 'grab',
+                                        userSelect: 'none',
+                                        touchAction: 'none',
+                                        backgroundColor: '#111827',
+                                        backgroundImage: `url("${panoramaUrl}")`,
+                                        backgroundSize: `${220 * zoom}% auto`,
+                                        backgroundPosition: `${50 + (yaw / 180) * 50}% ${50 + (pitch / 35) * 35}%`,
+                                        backgroundRepeat: 'repeat-x',
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            position: 'absolute',
+                                            bottom: '10px',
+                                            left: '10px',
+                                            backgroundColor: 'rgba(17, 24, 39, 0.75)',
+                                            color: '#fff',
+                                            padding: '4px 10px',
+                                            borderRadius: '999px',
+                                            fontSize: '0.78rem',
+                                        }}
+                                    >
+                                        Ziehen zum Drehen (360°)
+                                    </div>
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap' }}>
+                                    <label style={{ fontSize: '0.85rem' }}>
+                                        Drehung:
+                                        <input
+                                            type="range"
+                                            min={-180}
+                                            max={180}
+                                            value={yaw}
+                                            onChange={(e) => setYaw(Number(e.target.value))}
+                                            style={{ marginLeft: '6px' }}
+                                        />
+                                    </label>
+                                    <label style={{ fontSize: '0.85rem' }}>
+                                        Zoom:
+                                        <input
+                                            type="range"
+                                            min={1}
+                                            max={2.2}
+                                            step={0.1}
+                                            value={zoom}
+                                            onChange={(e) => setZoom(Number(e.target.value))}
+                                            style={{ marginLeft: '6px' }}
+                                        />
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setYaw(0); setPitch(0); setZoom(1); }}
+                                        style={{ padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem' }}
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
                             </div>
                         )}
                     </div>
