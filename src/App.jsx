@@ -40,11 +40,100 @@ import Verifizierungbild from "./assets/Verifizierung.gif";
 import './Styles/App.css';
 import ChatInput from "./pages/ChatInput.jsx";
 import ChatMessages from "./pages/ChatMessages.jsx";
-import Kundenansicht from "./pages/Kundenansicht.jsx";
 import PasswordChecklist from "react-password-checklist";
 
-
 export const ThemeContext = createContext();
+
+const footerTranslations = {
+    it: {
+        aboutTitle: 'CHI SIAMO',
+        aboutText: 'Dal 1973 creiamo cancelli per giardino, cancellate in ferro, parapetti, ringhiere, e tutti i servizi di fabbro per i nostri clienti ad Avegno e zone limitrofe.',
+        servicesTitle: 'SERVIZI',
+        planning: 'Progettazione',
+        construction: 'Costruzione',
+        assembly: 'Montaggio',
+        support: 'Assistenza',
+        areasTitle: 'Aree',
+        contactsTitle: 'CONTATTI',
+        phonePrefix: 'Tel.',
+        badgeAlt: 'Azienda Formatrice',
+        newsletterTitle: 'Iscriviti ora alla nostra newsletter',
+        nameLabel: 'Nome:*',
+        namePlaceholder: 'Elias',
+        emailLabel: 'Indirizzo e-mail*',
+        messageLabel: 'Messaggio*',
+        messagePlaceholder: 'Il tuo messaggio...',
+        submitBtn: 'Invia',
+        validEmail: 'Indirizzo e-mail valido',
+        invalidEmail: 'Inserisci un indirizzo e-mail valido!',
+    },
+    de: {
+        aboutTitle: 'ÜBER UNS',
+        aboutText: 'Seit 1973 fertigen wir Gartentore, Eisenzäune, Geländer, Handläufe und sämtliche Metallbau- und Schlosserarbeiten für unsere Kunden in Avegno und Umgebung.',
+        servicesTitle: 'LEISTUNGEN',
+        planning: 'Planung',
+        construction: 'Fertigung',
+        assembly: 'Montage',
+        support: 'Service',
+        areasTitle: 'Regionen',
+        contactsTitle: 'KONTAKT',
+        phonePrefix: 'Tel.',
+        badgeAlt: 'Lehrbetrieb',
+        newsletterTitle: 'Abonniere jetzt unseren Newsletter',
+        nameLabel: 'Name:*',
+        namePlaceholder: 'Elias',
+        emailLabel: 'E-Mail-Adresse*',
+        messageLabel: 'Nachricht*',
+        messagePlaceholder: 'Deine Nachricht...',
+        submitBtn: 'Absenden',
+        validEmail: 'Gültige E-Mail-Adresse',
+        invalidEmail: 'Bitte eine gültige E-Mail-Adresse eingeben!',
+    },
+    en: {
+        aboutTitle: 'ABOUT US',
+        aboutText: 'Since 1973 we have crafted garden gates, iron fencing, railings, handrails, and all metalwork services for our clients in Avegno and surrounding areas.',
+        servicesTitle: 'SERVICES',
+        planning: 'Design',
+        construction: 'Fabrication',
+        assembly: 'Installation',
+        support: 'Support',
+        areasTitle: 'Areas',
+        contactsTitle: 'CONTACT',
+        phonePrefix: 'Tel.',
+        badgeAlt: 'Training Company',
+        newsletterTitle: 'Subscribe to our newsletter now',
+        nameLabel: 'Name:*',
+        namePlaceholder: 'Elias',
+        emailLabel: 'Email Address*',
+        messageLabel: 'Message*',
+        messagePlaceholder: 'Your message...',
+        submitBtn: 'Send',
+        validEmail: 'Valid email address',
+        invalidEmail: 'Please enter a valid email address!',
+    },
+    fr: {
+        aboutTitle: 'À PROPOS',
+        aboutText: 'Depuis 1973, nous réalisons des portails de jardin, clôtures en fer, garde-corps, rampes et tous travaux de métallerie pour nos clients à Avegno et ses environs.',
+        servicesTitle: 'SERVICES',
+        planning: 'Conception',
+        construction: 'Fabrication',
+        assembly: 'Pose',
+        support: 'Assistance',
+        areasTitle: 'Secteurs',
+        contactsTitle: 'CONTACT',
+        phonePrefix: 'Tél.',
+        badgeAlt: 'Entreprise formatrice',
+        newsletterTitle: 'Abonnez-vous dès maintenant à notre newsletter',
+        nameLabel: 'Nom :*',
+        namePlaceholder: 'Elias',
+        emailLabel: 'Adresse e-mail*',
+        messageLabel: 'Message*',
+        messagePlaceholder: 'Votre message...',
+        submitBtn: 'Envoyer',
+        validEmail: 'Adresse e-mail valide',
+        invalidEmail: 'Veuillez saisir une adresse e-mail valide !',
+    },
+};
 
 function MainContent() {
     const { currentUser, isAuthenticated, login, register, logout } = useAuth();
@@ -56,17 +145,26 @@ function MainContent() {
         analytics: false,
         marketing: false
     });
-    const [language, setLanguage] = useState("de");
+
+    const [language, setLanguage] = useState(() => {
+        const saved = localStorage.getItem('app_language');
+        return saved && footerTranslations[saved] ? saved : 'it';
+    });
+
+    useEffect(() => {
+        localStorage.setItem('app_language', language);
+        document.documentElement.lang = language;
+    }, [language]);
+
+    const ft = footerTranslations[language] || footerTranslations.it;
     const navigate = useNavigate();
 
     // Auth-Modal State für geschützte Admin-Routen
-    const [authModalMode, setAuthModalMode] = useState(null); // null | 'login' | 'register'
+    const [authModalMode, setAuthModalMode] = useState(null);
     const [authEmail, setAuthEmail] = useState("");
     const [authPassword, setAuthPassword] = useState("");
     const [authName, setAuthName] = useState("");
     const [authError, setAuthError] = useState("");
-    const [password, setPassword] = useState("");
-    const [passwordAgain, setPasswordAgain] = useState("");
     const [isPasswordValid, setIsPasswordValid] = useState(false);
     const [emailError, setEmailError] = useState("");
 
@@ -82,10 +180,10 @@ function MainContent() {
             return false;
         }
         if (validator.isEmail(trimmed)) {
-            setEmailError("Gültige E-Mail-Adresse");
+            setEmailError(ft.validEmail);
             return true;
         }
-        setEmailError("Bitte eine gültige E-Mail-Adresse eingeben!");
+        setEmailError(ft.invalidEmail);
         return false;
     };
 
@@ -95,7 +193,7 @@ function MainContent() {
 
         const trimmedAuthEmail = authEmail.trim();
         if (!validateAuthEmailValue(trimmedAuthEmail)) {
-            setAuthError("Bitte gib eine gültige E-Mail-Adresse ein.");
+            setAuthError(ft.invalidEmail);
             return;
         }
 
@@ -129,7 +227,6 @@ function MainContent() {
         }
     };
 
-    // Refs für Newsletter-Formular
     const nameInputRef = useRef(null);
     const emailInputRef = useRef(null);
     const messageInputRef = useRef(null);
@@ -219,22 +316,17 @@ function MainContent() {
     const sendEmail = async (e) => {
         e.preventDefault();
 
-        if (formData.email.length < 8) {
-            alert("Bitte eine gültige E-Mail eingeben");
-            return;
-        }
-
         if (!formData.email.trim() || !validator.isEmail(formData.email.trim())) {
-            alert("Bitte eine gültige E-Mail-Adresse eingeben");
+            alert(ft.invalidEmail);
             return;
         }
 
-        if (formData.name.length < 7) {
+        if (formData.name.trim().length < 2) {
             alert("Bitte einen gültigen Namen eingeben");
             return;
         }
 
-        if (formData.message.length < 7) {
+        if (formData.message.trim().length < 3) {
             alert("Bitte eine gültige Nachricht eingeben");
             return;
         }
@@ -262,8 +354,8 @@ function MainContent() {
             );
 
             alert('Vielen Dank! Deine Nachricht wurde erfolgreich versendet.');
+            setFormData({ name: '', email: '', message: '' });
             navigate('/calculator');
-
         } catch (error) {
             console.error("Fehler beim Absenden des Formulars:", error.message);
         }
@@ -271,10 +363,9 @@ function MainContent() {
 
     return (
         <>
-            {/* Top Bar / Navigation */}
             <div className="top-bar">
                 <div className="navbar-right">
-                    <Navbar />
+                    <Navbar language={language} onLanguageChange={setLanguage} />
                 </div>
             </div>
 
@@ -341,7 +432,6 @@ function MainContent() {
                         <Route path="/chatinput" element={<ChatInput lang={language} />} />
                         <Route path="/chatmessage" element={<ChatMessages lang={language} />} />
 
-                        {/* Nur für Administratoren zugängliche Routen */}
                         <Route
                             path="/seo"
                             element={
@@ -404,7 +494,6 @@ function MainContent() {
                 </div>
             </main>
 
-            {/* Login / Registrierung Modal für geschützte Routen */}
             {authModalMode && (
                 <div
                     role="dialog"
@@ -471,8 +560,6 @@ function MainContent() {
                             style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #444', backgroundColor: '#111', color: '#fff' }}
                         />
 
-
-
                         <PasswordChecklist
                             rules={[
                                 "minLength",
@@ -486,8 +573,6 @@ function MainContent() {
                             valueAgain={authPassword}
                             onChange={(isValid) => setIsPasswordValid(isValid)}
                         />
-
-
 
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
                             <button
@@ -508,7 +593,6 @@ function MainContent() {
                 </div>
             )}
 
-            {/* Cookie Banner */}
             {showBanner && (
                 <div className="cookie-banner" id="cookieBanner">
                     <div className="cookie-banner-content">
@@ -522,7 +606,6 @@ function MainContent() {
                 </div>
             )}
 
-            {/* Cookie Preferenze Modal */}
             {showPreferencesModal && (
                 <div
                     role="dialog"
@@ -600,10 +683,10 @@ function MainContent() {
                 </div>
             )}
 
-            {/* Eingebundener Chatbot (nutzt seine eigene funktionierende Logik) */}
             <Chatbot lang={language} />
 
             <button
+                type="button"
                 className="scroll-to-top"
                 title="Nach oben scrollen"
                 onClick={scrollToTop}
@@ -611,13 +694,11 @@ function MainContent() {
                 <img className="dropdown-img" src={Dropdown} alt="Nach oben" />
             </button>
 
-            {/* Footer */}
-            <footer className="footer-div">
+            {/* Footer angepasst an die aktive Sprache (it, de, en, fr) */}
+            <footer className="footer-div" data-lang={language}>
                 <section className="footer-section section-center">
-                    <h1 className="text-footer">CHI SIAMO</h1>
-                    <p className="white-footer">
-                        Dal 1973 creiamo cancelli per giardino, cancellate in ferro, parapetti, ringhiere, e tutti i servizi di fabbro per i nostri clienti ad Avegno e zone limitrofe.
-                    </p>
+                    <h1 className="text-footer">{ft.aboutTitle}</h1>
+                    <p className="white-footer">{ft.aboutText}</p>
                     <div className="social-icons">
                         <a href="https://www.facebook.com/people/Titocci-Metalcostruzioni-Sagl/100063745770320/#" target="_blank" rel="noreferrer">
                             <img className="img-icon" src={Facebook} alt="Facebook" />
@@ -632,26 +713,26 @@ function MainContent() {
                 </section>
 
                 <section className="footer-section section-center">
-                    <h1 className="text-footer">SERVIZI</h1>
-                    <p className="text-column">Progettazione</p>
-                    <p className="text-column">Costruzione</p>
-                    <p className="text-column">Montaggio</p>
-                    <p className="text-column">Assistenza</p>
-                    <p className="text-column title-aree">Aree</p>
+                    <h1 className="text-footer">{ft.servicesTitle}</h1>
+                    <p className="text-column">{ft.planning}</p>
+                    <p className="text-column">{ft.construction}</p>
+                    <p className="text-column">{ft.assembly}</p>
+                    <p className="text-column">{ft.support}</p>
+                    <p className="text-column title-aree">{ft.areasTitle}</p>
                     <div className="aree-row">
-                        <span><a className="footer-red-link" href="/locarno">Locarno</a></span>
-                        <span><a className="footer-red-link" href="/avegno">Avegno</a></span>
+                        <span><Link className="footer-red-link" to="/locarno">Locarno</Link></span>
+                        <span><Link className="footer-red-link" to="/avegno">Avegno</Link></span>
                     </div>
                 </section>
 
                 <section className="footer-section section-center">
-                    <h1 className="text-footer">CONTATTI</h1>
+                    <h1 className="text-footer">{ft.contactsTitle}</h1>
                     <p className="text-column">In di Salécc 2,</p>
                     <p className="text-column">6670 Avegno</p>
                     <a className="highlight-red" href="mailto:info@titocci.ch">info@titocci.ch</a>
-                    <a className="highlight-red" href="tel:+41917962369">Tel. +41 91 796 23 69</a>
+                    <a className="highlight-red" href="tel:+41917962369">{ft.phonePrefix} +41 91 796 23 69</a>
                     <div className="badge-container">
-                        <img src={Verifizierungbild} alt="Azienda Formatrice" className="badge-img" />
+                        <img src={Verifizierungbild} alt={ft.badgeAlt} className="badge-img" />
                     </div>
                 </section>
 
@@ -667,13 +748,13 @@ function MainContent() {
                 </section>
 
                 <div>
-                    <h2 className="newsletter"><marquee>Abonniere jetzt unseren Newsletter</marquee></h2>
-                    <form className="formular">
-                        <span ><label><b>Nome:*</b></label></span>
+                    <h2 className="newsletter">{ft.newsletterTitle}</h2>
+                    <form className="formular" onSubmit={sendEmail}>
+                        <span><label htmlFor="name"><b>{ft.nameLabel}</b></label></span>
                         <input
                             type="text"
                             id="name"
-                            placeholder="Elias"
+                            placeholder={ft.namePlaceholder}
                             name="name"
                             ref={nameInputRef}
                             value={formData.name}
@@ -682,11 +763,12 @@ function MainContent() {
                                 setFocusedField('name');
                                 scrollToInput(nameInputRef);
                             }}
-                            onBlur={() => setFocusedField('name')}
-                            required={true}
+                            onBlur={() => setFocusedField(null)}
+                            required
                             style={getInputStyle('name')}
                         />
-                        <span><label><b>E-Mail-Adresse*</b></label></span>
+
+                        <span><label htmlFor="email"><b>{ft.emailLabel}</b></label></span>
                         <input
                             type="email"
                             id="email"
@@ -712,75 +794,54 @@ function MainContent() {
                         />
 
                         {emailError && (
-                            <p
-                                style={{
-                                    margin: '6px 0 0',
-                                    fontSize: '12px',
-                                    color: validator.isEmail(authEmail.trim()) ? '#4ade80' : '#ff6b6b'
-                                }}
-                            >
+                            <p style={{ margin: '4px 0', fontSize: '12px', color: validator.isEmail(formData.email.trim()) ? '#2e7d32' : '#e62b2b' }}>
                                 {emailError}
                             </p>
                         )}
-                        <span><label><b>Nachricht:*</b></label>
-                            <textarea
-                                id="message"
-                                name="message"
-                                ref={messageInputRef}
-                                value={formData.message}
-                                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                                onFocus={() => {
-                                    setFocusedField('message');
-                                    scrollToInput(messageInputRef);
-                                }}
-                                onBlur={() => setFocusedField('message')}
-                                style={getInputStyle('message')}
-                                rows="10"
-                                cols="100"
-                                required={true}
-                                placeholder="Bitte eine Nachricht eingeben"
-                            />
 
-                        </span>
+                        <span><label htmlFor="message"><b>{ft.messageLabel}</b></label></span>
+                        <textarea
+                            id="message"
+                            name="message"
+                            placeholder={ft.messagePlaceholder}
+                            ref={messageInputRef}
+                            value={formData.message}
+                            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                            onFocus={() => {
+                                setFocusedField('message');
+                                scrollToInput(messageInputRef);
+                            }}
+                            onBlur={() => setFocusedField(null)}
+                            required
+                            style={getInputStyle('message')}
+                        />
+
+                        <button
+                            type="submit"
+                            style={{
+                                marginTop: '10px',
+                                padding: '10px 18px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                backgroundColor: '#e62b2b',
+                                color: '#fff',
+                                fontWeight: 'bold',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            {ft.submitBtn}
+                        </button>
                     </form>
-                    <button onClick={sendEmail} className="red-btn">
-                        Newsletter abonnieren
-                    </button>
-                </div>
-
-                <div className="footer-bottom">
-                    <p>
-                        © 2026 <Link to="/home" className="footer-links">Titocci Metalcostruzioni SAGL</Link>{' '}
-                        <span>|</span>{' '}
-                        <Link to="/impressum" className="footer-links">Impressum</Link>{' '}
-                        <span>|</span>{' '}
-                        <Link to="/privacy" className="footer-links">Privacy</Link>
-                    </p>
-                    <p className="footer-copyright">
-                        Web Design by{' '}
-                        <a href="https://marketingmaster.ch" target="_blank" rel="noreferrer" className="footer-links">
-                            marketingmaster.ch
-                        </a>{' '}
-                        with love
-                    </p>
                 </div>
             </footer>
         </>
     );
 }
 
-function App() {
+export default function App() {
     return (
-        <BrowserRouter
-            basename={import.meta.env.BASE_URL}
-            future={{
-                v7_startTransition: true,
-                v7_relativeSplatPath: true
-            }}
-        >
+        <BrowserRouter>
             <MainContent />
         </BrowserRouter>
     );
 }
-
-export default App;
