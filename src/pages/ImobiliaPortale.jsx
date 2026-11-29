@@ -180,6 +180,24 @@ export default function ImmobilienPortal() {
             return;
         }
 
+        if(authName.length<7){
+            alert("Der Username ist zu kurz bitte einen gültigen eingeben!");
+            setError("Der Username ist zu kurz!");
+            return;
+        }
+
+        // E-Mail überprüfen
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(authEmail.trim())) {
+            setError("Bitte gib eine gültige E-Mail-Adresse ein!");
+            return;
+        }
+
+        if (authEmail.trim().length < 7) {
+            setError("Die E-Mail-Adresse ist zu kurz!");
+            return;
+        }
         const cleanEmail = authEmail.trim().toLowerCase();
 
         if (users.some((user) => user.email.toLowerCase() === cleanEmail)) {
