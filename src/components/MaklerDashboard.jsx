@@ -1,34 +1,25 @@
 import React, { useState } from "react";
+import validator from "validator";
+
 import {
     Building2,
     PlusCircle,
     Users,
-    TrendingUp,
-    CheckCircle2,
-    Clock,
-    AlertCircle,
     Trash2,
-    Edit3,
-    FileText,
-    Sparkles,
     ShieldCheck,
-    MessageSquare,
-    Save,
-    MapPin,
-    Tag,
-    X
+    Save
 } from "lucide-react";
 
 export default function MaklerDashboard({
-    inserate = [],
-    onUpdateStatus,
-    onCreateInserat,
-    onDeleteInserat,
-    leads = [],
-    onUpdateLeadStatus,
-    onAddLead,
-    lang = "de"
-}) {
+                                            inserate = [],
+                                            onUpdateStatus,
+                                            onCreateInserat,
+                                            onDeleteInserat,
+                                            leads = [],
+                                            onUpdateLeadStatus,
+                                            onAddLead,
+                                            lang = "de"
+                                        }) {
     const isIt = lang === "it";
     const [activeTab, setActiveTab] = useState("inserate"); // "inserate" | "neu" | "leads"
     const [statusFilter, setStatusFilter] = useState("alle");
@@ -50,7 +41,31 @@ export default function MaklerDashboard({
     const [leadPhone, setLeadPhone] = useState("");
     const [leadObjekt, setLeadObjekt] = useState("");
     const [leadNote, setLeadNote] = useState("");
-    const [showNewLeadModal, setShowNewLeadModal] = useState(false);
+    const [emailError, setEmailError] = useState("");
+
+    const checkEmailValid = (value) => {
+        const trimmed = value.trim();
+        if (!trimmed) {
+            setEmailError(isIt ? "Inserisci un indirizzo e-mail" : "Bitte eine E-Mail-Adresse eingeben");
+            return false;
+        }
+        if (!validator.isEmail(trimmed)) {
+            setEmailError(isIt ? "Indirizzo e-mail non valido" : "Bitte geben Sie eine gültige E-Mail-Adresse ein");
+            return false;
+        }
+        setEmailError("");
+        return true;
+    };
+
+    const handleEmailChange = (e) => {
+        const value = e.target.value;
+        setLeadEmail(value);
+        if (!value.trim()) {
+            setEmailError("");
+        } else {
+            checkEmailValid(value);
+        }
+    };
 
     // KPI-Berechnungen
     const totalCount = inserate.length;
@@ -58,7 +73,6 @@ export default function MaklerDashboard({
     const reservedCount = inserate.filter((item) => item.status === "Reserviert").length;
     const soldCount = inserate.filter((item) => item.status === "Verkauft").length;
 
-    // Gesamtportfoliowert berechnen
     const totalVolume = inserate.reduce((acc, curr) => {
         const num = parseInt(String(curr.preis).replace(/[^0-9]/g, ""), 10);
         return acc + (isNaN(num) ? 0 : num);
@@ -89,7 +103,6 @@ export default function MaklerDashboard({
 
         onCreateInserat(newItem);
 
-        // Reset
         setFormTitle("");
         setFormPreis("");
         setFormFlaeche("");
@@ -99,8 +112,13 @@ export default function MaklerDashboard({
 
     const handleAddLeadSubmit = (e) => {
         e.preventDefault();
-        if (!leadName.trim() || !leadEmail.trim()) {
-            alert(isIt ? "Inserisci nome ed e-mail" : "Bitte Name und E-Mail eingeben");
+        const isNameValid = Boolean(leadName.trim());
+        const isEmailValid = checkEmailValid(leadEmail);
+
+        if (!isNameValid || !isEmailValid) {
+            if (!isNameValid) {
+                alert(isIt ? "Inserisci un nome valido" : "Bitte geben Sie einen Namen ein");
+            }
             return;
         }
 
@@ -120,7 +138,7 @@ export default function MaklerDashboard({
         setLeadEmail("");
         setLeadPhone("");
         setLeadNote("");
-        setShowNewLeadModal(false);
+        setEmailError("");
     };
 
     const filteredInserate = inserate.filter((item) => {
@@ -278,7 +296,6 @@ export default function MaklerDashboard({
             {/* TAB 1: Inserate-Verwaltung */}
             {activeTab === "inserate" && (
                 <div>
-                    {/* Status Filter Leiste */}
                     <div
                         style={{
                             display: "flex",
@@ -315,99 +332,98 @@ export default function MaklerDashboard({
                         </span>
                     </div>
 
-                    {/* Tabelle der Inserate */}
                     <div style={{ overflowX: "auto" }}>
                         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
                             <thead>
-                                <tr style={{ backgroundColor: "#202020", color: "#999", textAlign: "left" }}>
-                                    <th style={{ padding: "10px 12px", borderRadius: "6px 0 0 6px" }}>Objekt</th>
-                                    <th style={{ padding: "10px 12px" }}>Ort</th>
-                                    <th style={{ padding: "10px 12px" }}>Preis</th>
-                                    <th style={{ padding: "10px 12px" }}>Zimmer & Fläche</th>
-                                    <th style={{ padding: "10px 12px" }}>Status-Workflow</th>
-                                    <th style={{ padding: "10px 12px", borderRadius: "0 6px 6px 0" }}>Aktionen</th>
-                                </tr>
+                            <tr style={{ backgroundColor: "#202020", color: "#999", textAlign: "left" }}>
+                                <th style={{ padding: "10px 12px", borderRadius: "6px 0 0 6px" }}>Objekt</th>
+                                <th style={{ padding: "10px 12px" }}>Ort</th>
+                                <th style={{ padding: "10px 12px" }}>Preis</th>
+                                <th style={{ padding: "10px 12px" }}>Zimmer &amp; Fläche</th>
+                                <th style={{ padding: "10px 12px" }}>Status-Workflow</th>
+                                <th style={{ padding: "10px 12px", borderRadius: "0 6px 6px 0" }}>Aktionen</th>
+                            </tr>
                             </thead>
                             <tbody>
-                                {filteredInserate.map((item) => {
-                                    const currentStatus = item.status || "Aktiv";
-                                    return (
-                                        <tr
-                                            key={item.id}
-                                            style={{
-                                                borderBottom: "1px solid #282828",
-                                                transition: "background-color 0.15s ease"
-                                            }}
-                                        >
-                                            <td style={{ padding: "12px", fontWeight: "bold", color: "#fff" }}>
-                                                <div>{item.title}</div>
-                                                <div style={{ fontSize: "11px", color: "#777", fontWeight: "normal" }}>
-                                                    {item.metallbauNote || "Geländer SIA 358"}
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: "12px", color: "#bbb" }}>{item.ort}</td>
-                                            <td style={{ padding: "12px", color: "#e62b2b", fontWeight: "bold" }}>
-                                                {item.preis}
-                                            </td>
-                                            <td style={{ padding: "12px", color: "#aaa" }}>
-                                                {item.zimmer} • {item.flaeche}
-                                            </td>
-                                            <td style={{ padding: "12px" }}>
-                                                <select
-                                                    value={currentStatus}
-                                                    onChange={(e) => onUpdateStatus(item.id, e.target.value)}
-                                                    style={{
-                                                        backgroundColor:
-                                                            currentStatus === "Aktiv"
-                                                                ? "#14331e"
-                                                                : currentStatus === "Reserviert"
+                            {filteredInserate.map((item) => {
+                                const currentStatus = item.status || "Aktiv";
+                                return (
+                                    <tr
+                                        key={item.id}
+                                        style={{
+                                            borderBottom: "1px solid #282828",
+                                            transition: "background-color 0.15s ease"
+                                        }}
+                                    >
+                                        <td style={{ padding: "12px", fontWeight: "bold", color: "#fff" }}>
+                                            <div>{item.title}</div>
+                                            <div style={{ fontSize: "11px", color: "#777", fontWeight: "normal" }}>
+                                                {item.metallbauNote || "Geländer SIA 358"}
+                                            </div>
+                                        </td>
+                                        <td style={{ padding: "12px", color: "#bbb" }}>{item.ort}</td>
+                                        <td style={{ padding: "12px", color: "#e62b2b", fontWeight: "bold" }}>
+                                            {item.preis}
+                                        </td>
+                                        <td style={{ padding: "12px", color: "#aaa" }}>
+                                            {item.zimmer} • {item.flaeche}
+                                        </td>
+                                        <td style={{ padding: "12px" }}>
+                                            <select
+                                                value={currentStatus}
+                                                onChange={(e) => onUpdateStatus(item.id, e.target.value)}
+                                                style={{
+                                                    backgroundColor:
+                                                        currentStatus === "Aktiv"
+                                                            ? "#14331e"
+                                                            : currentStatus === "Reserviert"
                                                                 ? "#382914"
                                                                 : currentStatus === "Verkauft"
-                                                                ? "#1e293b"
-                                                                : "#2a2a2a",
-                                                        color:
-                                                            currentStatus === "Aktiv"
-                                                                ? "#4ade80"
-                                                                : currentStatus === "Reserviert"
+                                                                    ? "#1e293b"
+                                                                    : "#2a2a2a",
+                                                    color:
+                                                        currentStatus === "Aktiv"
+                                                            ? "#4ade80"
+                                                            : currentStatus === "Reserviert"
                                                                 ? "#f59e0b"
                                                                 : currentStatus === "Verkauft"
-                                                                ? "#93c5fd"
-                                                                : "#aaa",
-                                                        border: "1px solid #444",
-                                                        borderRadius: "6px",
-                                                        padding: "5px 8px",
-                                                        fontSize: "12px",
-                                                        fontWeight: "bold",
-                                                        cursor: "pointer",
-                                                        outline: "none"
-                                                    }}
-                                                >
-                                                    <option value="Aktiv">🟢 Aktiv</option>
-                                                    <option value="Entwurf">⚪ Entwurf</option>
-                                                    <option value="Reserviert">🟡 Reserviert</option>
-                                                    <option value="Verkauft">🔵 Verkauft</option>
-                                                </select>
-                                            </td>
-                                            <td style={{ padding: "12px" }}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onDeleteInserat(item.id)}
-                                                    title="Inserat löschen"
-                                                    style={{
-                                                        backgroundColor: "#2e1515",
-                                                        border: "1px solid #552222",
-                                                        color: "#ff8b8b",
-                                                        borderRadius: "6px",
-                                                        padding: "6px 8px",
-                                                        cursor: "pointer"
-                                                    }}
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
+                                                                    ? "#93c5fd"
+                                                                    : "#aaa",
+                                                    border: "1px solid #444",
+                                                    borderRadius: "6px",
+                                                    padding: "5px 8px",
+                                                    fontSize: "12px",
+                                                    fontWeight: "bold",
+                                                    cursor: "pointer",
+                                                    outline: "none"
+                                                }}
+                                            >
+                                                <option value="Aktiv">🟢 Aktiv</option>
+                                                <option value="Entwurf">⚪ Entwurf</option>
+                                                <option value="Reserviert">🟡 Reserviert</option>
+                                                <option value="Verkauft">🔵 Verkauft</option>
+                                            </select>
+                                        </td>
+                                        <td style={{ padding: "12px" }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => onDeleteInserat(item.id)}
+                                                title="Inserat löschen"
+                                                style={{
+                                                    backgroundColor: "#2e1515",
+                                                    border: "1px solid #552222",
+                                                    color: "#ff8b8b",
+                                                    borderRadius: "6px",
+                                                    padding: "6px 8px",
+                                                    cursor: "pointer"
+                                                }}
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
                             </tbody>
                         </table>
                     </div>
@@ -580,7 +596,6 @@ export default function MaklerDashboard({
                         </div>
                     </div>
 
-                    {/* Titocci Handwerker / Metallbau Note */}
                     <div style={{ marginBottom: "18px" }}>
                         <label style={{ display: "block", fontSize: "12px", color: "#ff7b7b", fontWeight: "bold", marginBottom: "6px" }}>
                             <ShieldCheck size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
@@ -627,182 +642,220 @@ export default function MaklerDashboard({
                 </form>
             )}
 
-            {/* TAB 3: Leads & Interessenten CRM */}
+            {/* TAB 3: Interessenten & Leads mit validator.isEmail */}
             {activeTab === "leads" && (
-                <div>
-                    <div
+                <div style={{ display: "grid", gap: "20px" }}>
+                    <form
+                        onSubmit={handleAddLeadSubmit}
                         style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            marginBottom: "16px"
+                            backgroundColor: "#1e1e1e",
+                            border: "1px solid #333",
+                            borderRadius: "10px",
+                            padding: "18px"
                         }}
                     >
-                        <span style={{ fontSize: "13px", color: "#aaa" }}>
-                            Eingehende Interessenten &amp; Besichtigungsanfragen
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => setShowNewLeadModal(true)}
+                        <h3 style={{ margin: "0 0 14px", color: "#fff", fontSize: "1.05rem" }}>
+                            {isIt ? "Nuovo interessato / lead" : "Neuen Interessenten erfassen"}
+                        </h3>
+
+                        <div
                             style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                backgroundColor: "#262626",
-                                border: "1px solid #444",
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                                gap: "12px",
+                                marginBottom: "14px"
+                            }}
+                        >
+                            <div>
+                                <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "5px" }}>
+                                    Name *
+                                </label>
+                                <input
+                                    type="text"
+                                    value={leadName}
+                                    onChange={(e) => setLeadName(e.target.value)}
+                                    placeholder="z.B. Laura Bernasconi"
+                                    style={{
+                                        width: "100%",
+                                        backgroundColor: "#262626",
+                                        border: "1px solid #3d3d3d",
+                                        borderRadius: "6px",
+                                        padding: "8px 10px",
+                                        color: "#fff",
+                                        fontSize: "13px",
+                                        boxSizing: "border-box"
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "5px" }}>
+                                    E-Mail *
+                                </label>
+                                <input
+                                    type="email"
+                                    value={leadEmail}
+                                    onChange={handleEmailChange}
+                                    onBlur={() => checkEmailValid(leadEmail)}
+                                    placeholder="name@beispiel.ch"
+                                    style={{
+                                        width: "100%",
+                                        backgroundColor: "#262626",
+                                        border: emailError ? "1px solid #e62b2b" : "1px solid #3d3d3d",
+                                        borderRadius: "6px",
+                                        padding: "8px 10px",
+                                        color: "#fff",
+                                        fontSize: "13px",
+                                        boxSizing: "border-box"
+                                    }}
+                                />
+                                {emailError && (
+                                    <div style={{ fontSize: "11px", color: "#ff7b7b", marginTop: "4px" }}>
+                                        {emailError}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div>
+                                <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "5px" }}>
+                                    Telefon
+                                </label>
+                                <input
+                                    type="text"
+                                    value={leadPhone}
+                                    onChange={(e) => setLeadPhone(e.target.value)}
+                                    placeholder="+41 91 000 00 00"
+                                    style={{
+                                        width: "100%",
+                                        backgroundColor: "#262626",
+                                        border: "1px solid #3d3d3d",
+                                        borderRadius: "6px",
+                                        padding: "8px 10px",
+                                        color: "#fff",
+                                        fontSize: "13px",
+                                        boxSizing: "border-box"
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "5px" }}>
+                                    Objekt
+                                </label>
+                                <select
+                                    value={leadObjekt}
+                                    onChange={(e) => setLeadObjekt(e.target.value)}
+                                    style={{
+                                        width: "100%",
+                                        backgroundColor: "#262626",
+                                        border: "1px solid #3d3d3d",
+                                        borderRadius: "6px",
+                                        padding: "8px 10px",
+                                        color: "#fff",
+                                        fontSize: "13px",
+                                        boxSizing: "border-box"
+                                    }}
+                                >
+                                    <option value="">Allgemeine Anfrage</option>
+                                    {inserate.map((obj) => (
+                                        <option key={obj.id} value={obj.title}>
+                                            {obj.title} ({obj.ort})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: "14px" }}>
+                            <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "5px" }}>
+                                Notiz
+                            </label>
+                            <input
+                                type="text"
+                                value={leadNote}
+                                onChange={(e) => setLeadNote(e.target.value)}
+                                placeholder="z.B. Besichtigung am Wochenende gewünscht"
+                                style={{
+                                    width: "100%",
+                                    backgroundColor: "#262626",
+                                    border: "1px solid #3d3d3d",
+                                    borderRadius: "6px",
+                                    padding: "8px 10px",
+                                    color: "#fff",
+                                    fontSize: "13px",
+                                    boxSizing: "border-box"
+                                }}
+                            />
+                        </div>
+
+                        <button
+                            type="submit"
+                            style={{
+                                backgroundColor: "#e62b2b",
                                 color: "#fff",
-                                padding: "7px 12px",
+                                border: "none",
                                 borderRadius: "6px",
-                                fontSize: "12px",
+                                padding: "9px 16px",
+                                fontWeight: "bold",
+                                fontSize: "13px",
                                 cursor: "pointer"
                             }}
                         >
-                            <PlusCircle size={14} color="#4ade80" />
-                            <span>Manuellen Lead anlegen</span>
+                            {isIt ? "Salva lead" : "Interessent speichern"}
                         </button>
-                    </div>
+                    </form>
 
-                    {/* Lead Modal */}
-                    {showNewLeadModal && (
-                        <div
-                            style={{
-                                backgroundColor: "#1e1e1e",
-                                border: "1px solid #3b82f6",
-                                borderRadius: "8px",
-                                padding: "16px",
-                                marginBottom: "16px"
-                            }}
-                        >
-                            <h4 style={{ margin: "0 0 12px", color: "#fff" }}>Interessent manuell erfassen</h4>
-                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
-                                <input
-                                    type="text"
-                                    placeholder="Name des Kunden"
-                                    value={leadName}
-                                    onChange={(e) => setLeadName(e.target.value)}
-                                    style={{ padding: "8px", backgroundColor: "#262626", border: "1px solid #444", color: "#fff", borderRadius: "4px" }}
-                                />
-                                <input
-                                    type="email"
-                                    placeholder="E-Mail"
-                                    value={leadEmail}
-                                    onChange={(e) => setLeadEmail(e.target.value)}
-                                    style={{ padding: "8px", backgroundColor: "#262626", border: "1px solid #444", color: "#fff", borderRadius: "4px" }}
-                                />
-                                <input
-                                    type="text"
-                                    placeholder="Telefon"
-                                    value={leadPhone}
-                                    onChange={(e) => setLeadPhone(e.target.value)}
-                                    style={{ padding: "8px", backgroundColor: "#262626", border: "1px solid #444", color: "#fff", borderRadius: "4px" }}
-                                />
-                                <input
-                                    type="text"
-                                    placeholder="Notiz (z.B. Budget 1M)"
-                                    value={leadNote}
-                                    onChange={(e) => setLeadNote(e.target.value)}
-                                    style={{ padding: "8px", backgroundColor: "#262626", border: "1px solid #444", color: "#fff", borderRadius: "4px" }}
-                                />
-                            </div>
-                            <div style={{ display: "flex", gap: "8px" }}>
-                                <button
-                                    type="button"
-                                    onClick={handleAddLeadSubmit}
-                                    style={{ padding: "7px 14px", backgroundColor: "#3b82f6", color: "#fff", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: "bold" }}
-                                >
-                                    Lead speichern
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowNewLeadModal(false)}
-                                    style={{ padding: "7px 14px", backgroundColor: "#333", color: "#aaa", border: "none", borderRadius: "4px", cursor: "pointer" }}
-                                >
-                                    Abbrechen
-                                </button>
-                            </div>
-                        </div>
-                    )}
+                    <div style={{ display: "grid", gap: "10px" }}>
+                        {leads.map((lead) => (
+                            <div
+                                key={lead.id}
+                                style={{
+                                    backgroundColor: "#1e1e1e",
+                                    border: "1px solid #2e2e2e",
+                                    borderRadius: "8px",
+                                    padding: "14px",
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    flexWrap: "wrap",
+                                    gap: "12px"
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontWeight: "bold", color: "#fff" }}>{lead.name}</div>
+                                    <div style={{ fontSize: "12px", color: "#bbb" }}>
+                                        {lead.email} • {lead.phone} • {lead.date}
+                                    </div>
+                                    <div style={{ fontSize: "12px", color: "#ff7b7b", marginTop: "3px" }}>
+                                        {lead.objektTitle}
+                                    </div>
+                                    {lead.note && (
+                                        <div style={{ fontSize: "12px", color: "#999", marginTop: "3px" }}>
+                                            {lead.note}
+                                        </div>
+                                    )}
+                                </div>
 
-                    {leads.length === 0 ? (
-                        <div style={{ textAlign: "center", padding: "30px", color: "#777" }}>
-                            Noch keine Kundenanfragen eingegangen. Sobald ein Kunde eine Besichtigung oder ein Exposé anfordert, erscheint der Lead hier.
-                        </div>
-                    ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                            {leads.map((lead) => (
-                                <div
-                                    key={lead.id}
+                                <select
+                                    value={lead.status || "Neu"}
+                                    onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value)}
                                     style={{
-                                        backgroundColor: "#202020",
-                                        border: "1px solid #303030",
-                                        borderRadius: "8px",
-                                        padding: "14px",
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "center",
-                                        flexWrap: "wrap",
-                                        gap: "12px"
+                                        backgroundColor: "#262626",
+                                        color: "#fff",
+                                        border: "1px solid #444",
+                                        borderRadius: "6px",
+                                        padding: "6px 10px",
+                                        fontSize: "12px"
                                     }}
                                 >
-                                    <div>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                            <span style={{ fontWeight: "bold", color: "#fff" }}>{lead.name}</span>
-                                            <span style={{ fontSize: "11px", color: "#888" }}>{lead.date}</span>
-                                        </div>
-                                        <div style={{ fontSize: "12px", color: "#aaa", marginTop: "2px" }}>
-                                            {lead.email} • {lead.phone}
-                                        </div>
-                                        <div style={{ fontSize: "12px", color: "#e62b2b", marginTop: "4px" }}>
-                                            Interesse an: <strong>{lead.objektTitle}</strong>
-                                        </div>
-                                        {lead.note && (
-                                            <div style={{ fontSize: "11px", color: "#888", fontStyle: "italic", marginTop: "4px" }}>
-                                                "{lead.note}"
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Status Umschalter für Lead */}
-                                    <div>
-                                        <select
-                                            value={lead.status}
-                                            onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value)}
-                                            style={{
-                                                backgroundColor:
-                                                    lead.status === "Neu"
-                                                        ? "#382914"
-                                                        : lead.status === "Besichtigung"
-                                                        ? "#381438"
-                                                        : lead.status === "Abgeschlossen"
-                                                        ? "#14331e"
-                                                        : "#242424",
-                                                color:
-                                                    lead.status === "Neu"
-                                                        ? "#f59e0b"
-                                                        : lead.status === "Besichtigung"
-                                                        ? "#c084fc"
-                                                        : lead.status === "Abgeschlossen"
-                                                        ? "#4ade80"
-                                                        : "#aaa",
-                                                border: "1px solid #444",
-                                                borderRadius: "6px",
-                                                padding: "6px 10px",
-                                                fontSize: "12px",
-                                                fontWeight: "bold",
-                                                cursor: "pointer",
-                                                outline: "none"
-                                            }}
-                                        >
-                                            <option value="Neu">🟡 Neu</option>
-                                            <option value="Kontaktiert">🔵 Kontaktiert</option>
-                                            <option value="Besichtigung">🟣 Besichtigung vereinbart</option>
-                                            <option value="Abgeschlossen">🟢 Abgeschlossen</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                                    <option value="Neu">Neu</option>
+                                    <option value="In Prüfung">In Prüfung</option>
+                                    <option value="Besichtigung">Besichtigung</option>
+                                    <option value="Abgeschlossen">Abgeschlossen</option>
+                                </select>
+                            </div>
+                        ))}
+                    </div>
                 </div>
             )}
         </div>
