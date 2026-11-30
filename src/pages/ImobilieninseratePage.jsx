@@ -781,6 +781,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             }}
         >
             <div style={{ maxWidth: "1180px", margin: "0 auto" }}>
+                {/* Toast Notification */}
                 {notification && (
                     <div
                         style={{
@@ -807,9 +808,13 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             </button>
                         </div>
                         <div style={{ fontSize: "12px", color: "#eee", marginTop: "4px" }}>{notification.text}</div>
+                        {notification.meta && (
+                            <div style={{ fontSize: "11px", color: "#999", marginTop: "4px" }}>{notification.meta}</div>
+                        )}
                     </div>
                 )}
 
+                {/* Header */}
                 <header
                     style={{
                         display: "flex",
@@ -831,6 +836,45 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
 
                     <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                        <Link
+                            to="/kalkulator"
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "10px 14px",
+                                borderRadius: "6px",
+                                border: "1px solid #3a3a3a",
+                                backgroundColor: "#1d1d1d",
+                                color: "#eee",
+                                textDecoration: "none",
+                                fontSize: "13px"
+                            }}
+                        >
+                            <Calculator size={15} color="#ff6b6b" />
+                            <span>Metallbau-Kalkulator</span>
+                        </Link>
+
+                        <button
+                            type="button"
+                            onClick={handleSimulateIncomingInserat}
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "10px 14px",
+                                borderRadius: "6px",
+                                border: "1px solid #3a3a3a",
+                                backgroundColor: "#1d1d1d",
+                                color: "#eee",
+                                fontSize: "13px",
+                                cursor: "pointer"
+                            }}
+                        >
+                            <Bell size={15} color="#ff6b6b" />
+                            <span>Demo-Inserat</span>
+                        </button>
+
                         <button
                             type="button"
                             onClick={openInfoPopup}
@@ -864,417 +908,437 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                 </span>
                             )}
                         </button>
-
-                        <Link
-                            to="/kalkulator"
-                            style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                padding: "10px 14px",
-                                borderRadius: "6px",
-                                border: "1px solid #3a3a3a",
-                                backgroundColor: "#1d1d1d",
-                                color: "#f5f5f5",
-                                textDecoration: "none",
-                                fontSize: "13px"
-                            }}
-                        >
-                            <Calculator size={15} color="#ff6b6b" />
-                            <span>Kalkulator</span>
-                        </Link>
                     </div>
                 </header>
 
-                {/* Haupt-Tabs: Kunden vs. Makler / Leitung */}
-                <div style={{ display: "flex", gap: "10px", marginTop: "20px", flexWrap: "wrap", alignItems: "center" }}>
-                    <button
-                        type="button"
-                        onClick={() => setActiveMainTab("kunden")}
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            padding: "10px 16px",
-                            borderRadius: "8px",
-                            border: activeMainTab === "kunden" ? "1px solid #e62b2b" : "1px solid #333",
-                            backgroundColor: activeMainTab === "kunden" ? "#341414" : "#191919",
-                            color: activeMainTab === "kunden" ? "#ff8b8b" : "#ccc",
-                            fontWeight: "bold",
-                            fontSize: "13px",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <Users size={15} />
-                        <span>Kundenansicht ({visibleInserate.length})</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setActiveMainTab("makler")}
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            padding: "10px 16px",
-                            borderRadius: "8px",
-                            border: activeMainTab === "makler" ? "1px solid #e62b2b" : "1px solid #333",
-                            backgroundColor: activeMainTab === "makler" ? "#341414" : "#191919",
-                            color: activeMainTab === "makler" ? "#ff8b8b" : "#ccc",
-                            fontWeight: "bold",
-                            fontSize: "13px",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <Building2 size={15} />
-                        <span>Makler &amp; Leitung ({inserate.length})</span>
-                        {draftCount > 0 && (
-                            <span
-                                style={{
-                                    backgroundColor: "#e62b2b",
-                                    color: "#fff",
-                                    borderRadius: "999px",
-                                    padding: "1px 7px",
-                                    fontSize: "11px"
-                                }}
-                            >
-                                {draftCount} Entwurf
-                            </span>
-                        )}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setOnlyFavorites((prev) => !prev)}
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            padding: "10px 14px",
-                            borderRadius: "8px",
-                            border: onlyFavorites ? "1px solid #ff6b6b" : "1px solid #333",
-                            backgroundColor: onlyFavorites ? "#2b1414" : "#191919",
-                            color: onlyFavorites ? "#ff8b8b" : "#ccc",
-                            fontSize: "13px",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <Heart size={14} />
-                        <span>Favoriten ({favoriteIds.length})</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleSimulateIncomingInserat}
-                        style={{
-                            marginLeft: "auto",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            padding: "10px 14px",
-                            borderRadius: "8px",
-                            border: "1px solid #3a3a3a",
-                            backgroundColor: "#1d1d1d",
-                            color: "#ddd",
-                            fontSize: "12px",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <Bell size={14} color="#ff6b6b" />
-                        <span>Demo-Inserat simulieren</span>
-                    </button>
-                </div>
-
-                {/* Mock-User Auswahl aus init.db */}
+                {/* Mock User Switcher aus init.db */}
                 <div
                     style={{
-                        marginTop: "16px",
-                        padding: "12px 14px",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "10px",
+                        marginTop: "14px",
+                        padding: "10px 14px",
                         backgroundColor: "#171717",
                         border: "1px solid #262626",
-                        borderRadius: "10px",
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "8px",
-                        alignItems: "center",
+                        borderRadius: "8px",
                         fontSize: "12px"
                     }}
                 >
-                    <span style={{ color: "#999" }}>Aktives Profil ({dbSourceLabel}):</span>
-                    {mockUsers.map((u) => {
-                        const isSelected = activeMockUser?.id === u.id;
-                        return (
-                            <button
-                                key={u.id}
-                                type="button"
-                                onClick={() => handleSelectMockUser(u)}
-                                style={{
-                                    padding: "5px 10px",
-                                    borderRadius: "6px",
-                                    border: isSelected ? "1px solid #e62b2b" : "1px solid #333",
-                                    backgroundColor: isSelected ? "#341414" : "#222",
-                                    color: isSelected ? "#ff8b8b" : "#ddd",
-                                    cursor: "pointer",
-                                    fontSize: "12px"
-                                }}
-                            >
-                                {u.firmaOderName} ({u.kundenTyp})
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {activeMainTab === "makler" ? (
-                    <div style={{ marginTop: "20px" }}>
-                        <MaklerDashboard
-                            lang={lang}
-                            inserate={inserate}
-                            leads={leads}
-                            onCreateInserat={handleCreateInseratFromMakler}
-                            onUpdateStatus={handleUpdateStatus}
-                            onAssignOwner={handleAssignOwner}
-                            onDeleteInserat={handleDeleteInserat}
-                            onUpdateLeadStatus={handleUpdateLeadStatus}
-                            onAssignLeadOwner={handleAssignLeadOwner}
-                            onAddLead={handleAddLead}
-                        />
-                    </div>
-                ) : (
-                    <div style={{ marginTop: "20px" }}>
-                        <ImmobilienFilterBar
-                            lang={lang}
-                            filters={filters}
-                            onChangeFilters={setFilters}
-                            onReset={handleResetFilters}
-                            totalCount={visibleInserate.length}
-                        />
-
-                        {showCompareView && comparedItems.length > 0 && (
-                            <div style={{ marginBottom: "24px" }}>
-                                <KundenObjektVergleich
-                                    lang={lang}
-                                    items={comparedItems}
-                                    onRemove={handleRemoveCompare}
-                                    onClear={handleClearCompare}
-                                />
-                            </div>
-                        )}
-
-                        {visibleInserate.length === 0 ? (
-                            <div
-                                style={{
-                                    backgroundColor: "#181818",
-                                    border: "1px solid #2b2b2b",
-                                    borderRadius: "12px",
-                                    padding: "32px",
-                                    textAlign: "center",
-                                    color: "#aaa"
-                                }}
-                            >
-                                <p style={{ marginTop: 0 }}>Keine passenden Objekte gefunden.</p>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <Users size={14} color="#ff6b6b" />
+                        <span style={{ color: "#aaa" }}>Profil ({dbSourceLabel}):</span>
+                        {mockUsers.map((u) => {
+                            const selected = activeMockUser?.id === u.id;
+                            return (
                                 <button
+                                    key={u.id}
                                     type="button"
-                                    onClick={handleResetFilters}
+                                    onClick={() => handleSelectMockUser(u)}
                                     style={{
-                                        padding: "8px 16px",
-                                        borderRadius: "6px",
-                                        border: "1px solid #e62b2b",
-                                        backgroundColor: "#341414",
-                                        color: "#ff8b8b",
-                                        cursor: "pointer"
+                                        padding: "5px 10px",
+                                        borderRadius: "5px",
+                                        border: selected ? "1px solid #e62b2b" : "1px solid #333",
+                                        backgroundColor: selected ? "#331414" : "#212121",
+                                        color: selected ? "#ff8b8b" : "#ddd",
+                                        cursor: "pointer",
+                                        fontSize: "12px"
                                     }}
                                 >
-                                    Filter zurücksetzen
+                                    {u.firmaOderName} ({u.kundenTyp})
                                 </button>
-                            </div>
-                        ) : (
+                            );
+                        })}
+                    </div>
+
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                        <button
+                            type="button"
+                            onClick={() => setActiveMainTab("kunden")}
+                            style={{
+                                padding: "7px 14px",
+                                borderRadius: "6px",
+                                border: activeMainTab === "kunden" ? "1px solid #e62b2b" : "1px solid #333",
+                                backgroundColor: activeMainTab === "kunden" ? "#3a1313" : "#202020",
+                                color: activeMainTab === "kunden" ? "#ff7b7b" : "#ccc",
+                                cursor: "pointer",
+                                fontWeight: activeMainTab === "kunden" ? "bold" : "normal",
+                                fontSize: "13px"
+                            }}
+                        >
+                            Kundenansicht ({inserate.filter((i) => i.status !== "Entwurf").length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveMainTab("makler")}
+                            style={{
+                                padding: "7px 14px",
+                                borderRadius: "6px",
+                                border: activeMainTab === "makler" ? "1px solid #e62b2b" : "1px solid #333",
+                                backgroundColor: activeMainTab === "makler" ? "#3a1313" : "#202020",
+                                color: activeMainTab === "makler" ? "#ff7b7b" : "#ccc",
+                                cursor: "pointer",
+                                fontWeight: activeMainTab === "makler" ? "bold" : "normal",
+                                fontSize: "13px"
+                            }}
+                        >
+                            Leitung &amp; Makler ({inserate.length} • {draftCount} Entwürfe)
+                        </button>
+                    </div>
+                </div>
+
+                {/* Hauptinhalt */}
+                <div style={{ marginTop: "20px" }}>
+                    {activeMainTab === "makler" ? (
+                        <MaklerDashboard
+                            inserate={inserate}
+                            leads={leads}
+                            onUpdateStatus={handleUpdateStatus}
+                            onAssignOwner={handleAssignOwner}
+                            onAssignLeadOwner={handleAssignLeadOwner}
+                            onCreateInserat={handleCreateInseratFromMakler}
+                            onUpdateLeadStatus={handleUpdateLeadStatus}
+                            onAddLead={handleAddLead}
+                            onDeleteInserat={handleDeleteInserat}
+                        />
+                    ) : (
+                        <>
+                            <ImmobilienFilterBar
+                                lang={lang}
+                                filters={filters}
+                                onChangeFilters={setFilters}
+                                onReset={handleResetFilters}
+                                totalCount={visibleInserate.length}
+                            />
+
+                            {/* Zusatz-Leiste: Favoriten & Vergleich */}
                             <div
                                 style={{
-                                    display: "grid",
-                                    gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-                                    gap: "20px"
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    flexWrap: "wrap",
+                                    gap: "10px",
+                                    marginBottom: "18px"
                                 }}
                             >
-                                {visibleInserate.map((item) => {
-                                    const isFav = favoriteIds.includes(item.id);
-                                    const isCompared = comparedIds.includes(item.id);
-                                    const isMapOpen = Boolean(openStreetViewIds[item.id]);
-                                    const mapMode = viewModeById[item.id] || "streetview";
-                                    const mapUrls = buildMapEmbedUrls(item.ort);
-                                    const ratingSummary = getRatingSummary(item.id);
+                                <button
+                                    type="button"
+                                    onClick={() => setOnlyFavorites((prev) => !prev)}
+                                    style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                        padding: "8px 14px",
+                                        borderRadius: "6px",
+                                        border: onlyFavorites ? "1px solid #e62b2b" : "1px solid #333",
+                                        backgroundColor: onlyFavorites ? "#331414" : "#1d1d1d",
+                                        color: onlyFavorites ? "#ff8b8b" : "#ddd",
+                                        cursor: "pointer",
+                                        fontSize: "13px"
+                                    }}
+                                >
+                                    <Heart size={14} color="#ff6b6b" fill={onlyFavorites ? "#ff6b6b" : "none"} />
+                                    <span>Nur Favoriten ({favoriteIds.length})</span>
+                                </button>
 
-                                    return (
-                                        <article
-                                            key={item.id}
-                                            style={{
-                                                backgroundColor: "#181818",
-                                                border: "1px solid #2b2b2b",
-                                                borderRadius: "12px",
-                                                overflow: "hidden",
-                                                display: "flex",
-                                                flexDirection: "column"
-                                            }}
-                                        >
-                                            {item.image && (
-                                                <img
-                                                    src={item.image}
-                                                    alt={item.title}
-                                                    style={{ width: "100%", height: "190px", objectFit: "cover" }}
-                                                />
-                                            )}
+                                {comparedIds.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowCompareView((prev) => !prev)}
+                                        style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: "6px",
+                                            padding: "8px 14px",
+                                            borderRadius: "6px",
+                                            border: "1px solid #e62b2b",
+                                            backgroundColor: "#2d1414",
+                                            color: "#ff8b8b",
+                                            cursor: "pointer",
+                                            fontSize: "13px",
+                                            fontWeight: "bold"
+                                        }}
+                                    >
+                                        <Scale size={14} />
+                                        <span>
+                                            {showCompareView ? "Vergleich ausblenden" : "Objekte vergleichen"} ({comparedIds.length}/3)
+                                        </span>
+                                    </button>
+                                )}
+                            </div>
 
-                                            <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "10px", flex: 1 }}>
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px" }}>
-                                                    <span style={{ color: "#ff7b7b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                                                        <MapPin size={13} /> {item.ort}
-                                                    </span>
-                                                    <span style={{ color: "#aaa" }}>
-                                                        {ratingSummary.avg ? `★ ${ratingSummary.avg} (${ratingSummary.count})` : item.tag}
-                                                    </span>
-                                                </div>
+                            {showCompareView && comparedItems.length > 0 && (
+                                <KundenObjektVergleich
+                                    items={comparedItems}
+                                    onRemoveItem={handleRemoveCompare}
+                                    onClearAll={handleClearCompare}
+                                />
+                            )}
 
-                                                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{item.title}</h2>
-                                                <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#ff8b8b" }}>
-                                                    {item.preis}
-                                                </div>
-                                                <div style={{ fontSize: "13px", color: "#bbb" }}>
-                                                    {item.zimmer} • {item.flaeche} • {item.personen}
-                                                </div>
+                            {/* Objekt-Liste */}
+                            {visibleInserate.length === 0 ? (
+                                <div
+                                    style={{
+                                        padding: "40px 20px",
+                                        textAlign: "center",
+                                        backgroundColor: "#181818",
+                                        border: "1px solid #2a2a2a",
+                                        borderRadius: "12px",
+                                        color: "#aaa"
+                                    }}
+                                >
+                                    <Building2 size={32} color="#666" style={{ marginBottom: "8px" }} />
+                                    <div>Keine passenden Immobilien gefunden.</div>
+                                    <button
+                                        type="button"
+                                        onClick={handleResetFilters}
+                                        style={{
+                                            marginTop: "12px",
+                                            padding: "8px 16px",
+                                            borderRadius: "6px",
+                                            border: "1px solid #e62b2b",
+                                            backgroundColor: "#2d1414",
+                                            color: "#ff8b8b",
+                                            cursor: "pointer"
+                                        }}
+                                    >
+                                        Filter zurücksetzen
+                                    </button>
+                                </div>
+                            ) : (
+                                <div
+                                    style={{
+                                        display: "grid",
+                                        gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+                                        gap: "20px"
+                                    }}
+                                >
+                                    {visibleInserate.map((item) => {
+                                        const isFav = favoriteIds.includes(item.id);
+                                        const isCompared = comparedIds.includes(item.id);
+                                        const ratingInfo = getRatingSummary(item.id);
+                                        const isMapOpen = Boolean(openStreetViewIds[item.id]);
+                                        const mapMode = viewModeById[item.id] || "place";
+                                        const mapUrls = buildMapEmbedUrls(item.ort);
 
-                                                {item.metallbauNote && (
-                                                    <div
-                                                        style={{
-                                                            fontSize: "12px",
-                                                            color: "#93c5fd",
-                                                            backgroundColor: "#131b26",
-                                                            border: "1px solid #1e3a5f",
-                                                            borderRadius: "6px",
-                                                            padding: "8px 10px"
-                                                        }}
-                                                    >
-                                                        {item.metallbauNote}
+                                        return (
+                                            <article
+                                                key={item.id}
+                                                style={{
+                                                    backgroundColor: "#181818",
+                                                    border: "1px solid #2b2b2b",
+                                                    borderRadius: "12px",
+                                                    overflow: "hidden",
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    justifyContent: "space-between",
+                                                    boxShadow: "0 8px 24px rgba(0,0,0,0.35)"
+                                                }}
+                                            >
+                                                <div>
+                                                    <div style={{ position: "relative", height: "200px", backgroundColor: "#222" }}>
+                                                        {item.image && (
+                                                            <img
+                                                                src={item.image}
+                                                                alt={item.title}
+                                                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                                            />
+                                                        )}
+                                                        {item.tag && (
+                                                            <span
+                                                                style={{
+                                                                    position: "absolute",
+                                                                    top: "12px",
+                                                                    left: "12px",
+                                                                    backgroundColor: "#e62b2b",
+                                                                    color: "#fff",
+                                                                    padding: "4px 10px",
+                                                                    borderRadius: "999px",
+                                                                    fontSize: "11px",
+                                                                    fontWeight: "bold"
+                                                                }}
+                                                            >
+                                                                {item.tag}
+                                                            </span>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleFavorite(item)}
+                                                            title="Favorit"
+                                                            style={{
+                                                                position: "absolute",
+                                                                top: "12px",
+                                                                right: "12px",
+                                                                width: "34px",
+                                                                height: "34px",
+                                                                borderRadius: "50%",
+                                                                border: "1px solid rgba(255,255,255,0.2)",
+                                                                backgroundColor: "rgba(17,17,17,0.8)",
+                                                                color: isFav ? "#ff6b6b" : "#fff",
+                                                                display: "flex",
+                                                                alignItems: "center",
+                                                                justifyContent: "center",
+                                                                cursor: "pointer"
+                                                            }}
+                                                        >
+                                                            <Heart size={16} fill={isFav ? "#ff6b6b" : "none"} />
+                                                        </button>
                                                     </div>
-                                                )}
 
-                                                {isMapOpen && (
-                                                    <div style={{ marginTop: "6px" }}>
-                                                        <div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setMapMode(item.id, "streetview")}
-                                                                style={{
-                                                                    padding: "4px 8px",
-                                                                    fontSize: "11px",
-                                                                    borderRadius: "4px",
-                                                                    border: "1px solid #3a3a3a",
-                                                                    backgroundColor: mapMode === "streetview" ? "#341414" : "#222",
-                                                                    color: "#fff",
-                                                                    cursor: "pointer"
-                                                                }}
-                                                            >
-                                                                Satellit / Street
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setMapMode(item.id, "place")}
-                                                                style={{
-                                                                    padding: "4px 8px",
-                                                                    fontSize: "11px",
-                                                                    borderRadius: "4px",
-                                                                    border: "1px solid #3a3a3a",
-                                                                    backgroundColor: mapMode === "place" ? "#341414" : "#222",
-                                                                    color: "#fff",
-                                                                    cursor: "pointer"
-                                                                }}
-                                                            >
-                                                                Karte
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openInGoogleMaps(item.ort)}
-                                                                style={{
-                                                                    marginLeft: "auto",
-                                                                    padding: "4px 8px",
-                                                                    fontSize: "11px",
-                                                                    borderRadius: "4px",
-                                                                    border: "1px solid #3a3a3a",
-                                                                    backgroundColor: "#222",
-                                                                    color: "#93c5fd",
-                                                                    cursor: "pointer"
-                                                                }}
-                                                            >
-                                                                Google Maps
-                                                            </button>
+                                                    <div style={{ padding: "16px" }}>
+                                                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                                                            <span style={{ fontSize: "12px", color: "#ff8b8b", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                                                <MapPin size={13} /> {item.ort}
+                                                            </span>
+                                                            {ratingInfo.avg && (
+                                                                <span style={{ fontSize: "12px", color: "#fbbf24", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                                                    <Star size={13} fill="#fbbf24" /> {ratingInfo.avg} ({ratingInfo.count})
+                                                                </span>
+                                                            )}
                                                         </div>
-                                                        <iframe
-                                                            title={`Karte ${item.ort}`}
-                                                            src={mapMode === "streetview" ? mapUrls.streetViewSrc : mapUrls.placeSrc}
-                                                            style={{ width: "100%", height: "180px", border: 0, borderRadius: "6px" }}
-                                                            loading="lazy"
-                                                            referrerPolicy="no-referrer-when-downgrade"
-                                                        />
-                                                    </div>
-                                                )}
 
-                                                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "auto", paddingTop: "10px", borderTop: "1px solid #262626" }}>
+                                                        <h2 style={{ margin: "6px 0", fontSize: "1.1rem" }}>{item.title}</h2>
+                                                        <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#fff", marginBottom: "10px" }}>
+                                                            {item.preis}
+                                                        </div>
+
+                                                        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", fontSize: "12px", color: "#bbb", marginBottom: "10px" }}>
+                                                            <span>{item.zimmer}</span>
+                                                            <span>•</span>
+                                                            <span>{item.flaeche}</span>
+                                                            {item.personen && (
+                                                                <>
+                                                                    <span>•</span>
+                                                                    <span>{item.personen}</span>
+                                                                </>
+                                                            )}
+                                                        </div>
+
+                                                        {item.metallbauNote && (
+                                                            <div
+                                                                style={{
+                                                                    fontSize: "12px",
+                                                                    color: "#d4d4d4",
+                                                                    backgroundColor: "#202020",
+                                                                    borderLeft: "3px solid #e62b2b",
+                                                                    padding: "8px 10px",
+                                                                    borderRadius: "4px"
+                                                                }}
+                                                            >
+                                                                {item.metallbauNote}
+                                                            </div>
+                                                        )}
+
+                                                        {isMapOpen && (
+                                                            <div style={{ marginTop: "12px" }}>
+                                                                <div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setMapMode(item.id, "place")}
+                                                                        style={{
+                                                                            padding: "4px 8px",
+                                                                            fontSize: "11px",
+                                                                            borderRadius: "4px",
+                                                                            border: "1px solid #3a3a3a",
+                                                                            backgroundColor: mapMode === "place" ? "#331414" : "#222",
+                                                                            color: "#fff",
+                                                                            cursor: "pointer"
+                                                                        }}
+                                                                    >
+                                                                        Karte
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setMapMode(item.id, "streetview")}
+                                                                        style={{
+                                                                            padding: "4px 8px",
+                                                                            fontSize: "11px",
+                                                                            borderRadius: "4px",
+                                                                            border: "1px solid #3a3a3a",
+                                                                            backgroundColor: mapMode === "streetview" ? "#331414" : "#222",
+                                                                            color: "#fff",
+                                                                            cursor: "pointer"
+                                                                        }}
+                                                                    >
+                                                                        Satellit / Street
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openInGoogleMaps(item.ort)}
+                                                                        style={{
+                                                                            marginLeft: "auto",
+                                                                            padding: "4px 8px",
+                                                                            fontSize: "11px",
+                                                                            borderRadius: "4px",
+                                                                            border: "1px solid #3a3a3a",
+                                                                            backgroundColor: "#222",
+                                                                            color: "#ff8b8b",
+                                                                            cursor: "pointer"
+                                                                        }}
+                                                                    >
+                                                                        Google Maps ↗
+                                                                    </button>
+                                                                </div>
+                                                                <iframe
+                                                                    title={`Karte ${item.title}`}
+                                                                    src={mapMode === "streetview" ? mapUrls.streetViewSrc : mapUrls.placeSrc}
+                                                                    style={{ width: "100%", height: "180px", border: "1px solid #333", borderRadius: "6px" }}
+                                                                    loading="lazy"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div
+                                                    style={{
+                                                        padding: "12px 16px",
+                                                        borderTop: "1px solid #262626",
+                                                        display: "flex",
+                                                        gap: "8px",
+                                                        flexWrap: "wrap"
+                                                    }}
+                                                >
                                                     <button
                                                         type="button"
-                                                        onClick={() => toggleFavorite(item)}
+                                                        onClick={() => handleBookAppointment(item)}
                                                         style={{
+                                                            flex: "1 1 auto",
                                                             display: "inline-flex",
                                                             alignItems: "center",
-                                                            gap: "5px",
-                                                            padding: "7px 10px",
+                                                            justifyContent: "center",
+                                                            gap: "6px",
+                                                            padding: "8px 10px",
                                                             borderRadius: "6px",
-                                                            border: isFav ? "1px solid #e62b2b" : "1px solid #383838",
-                                                            backgroundColor: isFav ? "#341414" : "#222",
-                                                            color: isFav ? "#ff8b8b" : "#ddd",
+                                                            border: "1px solid #e62b2b",
+                                                            backgroundColor: "#331414",
+                                                            color: "#ff8b8b",
                                                             fontSize: "12px",
+                                                            fontWeight: "bold",
                                                             cursor: "pointer"
                                                         }}
                                                     >
-                                                        <Heart size={13} />
-                                                        <span>Merkliste</span>
+                                                        <CalendarCheck size={14} />
+                                                        <span>Anfrage</span>
                                                     </button>
 
                                                     <button
                                                         type="button"
                                                         onClick={() => toggleCompare(item.id)}
                                                         style={{
-                                                            display: "inline-flex",
-                                                            alignItems: "center",
-                                                            gap: "5px",
-                                                            padding: "7px 10px",
+                                                            padding: "8px 10px",
                                                             borderRadius: "6px",
                                                             border: isCompared ? "1px solid #e62b2b" : "1px solid #383838",
-                                                            backgroundColor: isCompared ? "#341414" : "#222",
-                                                            color: isCompared ? "#ff8b8b" : "#ddd",
+                                                            backgroundColor: isCompared ? "#2d1414" : "#222",
+                                                            color: isCompared ? "#ff8b8b" : "#ccc",
                                                             fontSize: "12px",
                                                             cursor: "pointer"
                                                         }}
                                                     >
-                                                        <Scale size={13} />
-                                                        <span>Vergleichen</span>
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => toggleStreetView(item.id)}
-                                                        style={{
-                                                            display: "inline-flex",
-                                                            alignItems: "center",
-                                                            gap: "5px",
-                                                            padding: "7px 10px",
-                                                            borderRadius: "6px",
-                                                            border: "1px solid #383838",
-                                                            backgroundColor: "#222",
-                                                            color: "#ddd",
-                                                            fontSize: "12px",
-                                                            cursor: "pointer"
-                                                        }}
-                                                    >
-                                                        <Compass size={13} />
-                                                        <span>Lage</span>
+                                                        Vergleichen
                                                     </button>
 
                                                     <button
@@ -1283,61 +1347,57 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                         style={{
                                                             display: "inline-flex",
                                                             alignItems: "center",
-                                                            gap: "5px",
-                                                            padding: "7px 10px",
+                                                            gap: "4px",
+                                                            padding: "8px 10px",
                                                             borderRadius: "6px",
                                                             border: "1px solid #383838",
                                                             backgroundColor: "#222",
-                                                            color: "#ddd",
+                                                            color: "#ccc",
                                                             fontSize: "12px",
                                                             cursor: "pointer"
                                                         }}
                                                     >
-                                                        <MessageSquarePlus size={13} />
+                                                        <MessageSquarePlus size={14} />
                                                         <span>Bewerten</span>
                                                     </button>
 
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleBookAppointment(item)}
+                                                        onClick={() => toggleStreetView(item.id)}
                                                         style={{
-                                                            width: "100%",
                                                             display: "inline-flex",
                                                             alignItems: "center",
-                                                            justifyContent: "center",
-                                                            gap: "6px",
-                                                            padding: "8px 12px",
+                                                            gap: "4px",
+                                                            padding: "8px 10px",
                                                             borderRadius: "6px",
-                                                            border: "1px solid #e62b2b",
-                                                            backgroundColor: "#2b1414",
-                                                            color: "#ff8b8b",
-                                                            fontWeight: "bold",
+                                                            border: isMapOpen ? "1px solid #e62b2b" : "1px solid #383838",
+                                                            backgroundColor: isMapOpen ? "#2d1414" : "#222",
+                                                            color: isMapOpen ? "#ff8b8b" : "#ccc",
                                                             fontSize: "12px",
-                                                            cursor: "pointer",
-                                                            marginTop: "4px"
+                                                            cursor: "pointer"
                                                         }}
                                                     >
-                                                        <CalendarCheck size={14} />
-                                                        <span>Besichtigung anfragen</span>
+                                                        <Compass size={14} />
+                                                        <span>Karte</span>
                                                     </button>
                                                 </div>
-                                            </div>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-                )}
+                                            </article>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
 
-                {/* Neuigkeiten / Benachrichtigungen Modal */}
+                {/* Neuigkeiten Popup */}
                 {isInfoPopupOpen && (
                     <div
                         style={{
                             position: "fixed",
                             inset: 0,
-                            backgroundColor: "rgba(0,0,0,0.75)",
                             zIndex: 1100,
+                            backgroundColor: "rgba(0,0,0,0.75)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -1346,18 +1406,18 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     >
                         <div
                             style={{
-                                backgroundColor: "#181818",
+                                width: "100%",
+                                maxWidth: "520px",
+                                backgroundColor: "#191919",
                                 border: "1px solid #333",
                                 borderRadius: "12px",
-                                maxWidth: "520px",
-                                width: "100%",
+                                padding: "20px",
                                 maxHeight: "80vh",
-                                overflowY: "auto",
-                                padding: "20px"
+                                overflowY: "auto"
                             }}
                         >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-                                <h3 style={{ margin: 0 }}>Neuigkeiten &amp; Aktivitäten</h3>
+                                <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Neuigkeiten &amp; Aktivitäten</h2>
                                 <button
                                     type="button"
                                     onClick={closeInfoPopup}
@@ -1366,37 +1426,41 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                     <X size={18} />
                                 </button>
                             </div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                                {notifications.map((n) => (
+                            {notifications.length === 0 ? (
+                                <div style={{ color: "#888", fontSize: "13px" }}>Keine Meldungen vorhanden.</div>
+                            ) : (
+                                notifications.map((n) => (
                                     <div
                                         key={n.id}
                                         style={{
-                                            backgroundColor: "#202020",
-                                            border: "1px solid #2e2e2e",
-                                            borderRadius: "8px",
-                                            padding: "12px"
+                                            padding: "10px 12px",
+                                            borderBottom: "1px solid #282828",
+                                            backgroundColor: n.unread ? "#231515" : "transparent",
+                                            borderRadius: "6px",
+                                            marginBottom: "8px"
                                         }}
                                     >
-                                        <div style={{ fontWeight: "bold", fontSize: "13px", color: "#ff8b8b" }}>{n.title}</div>
-                                        <div style={{ fontSize: "12px", color: "#eee", marginTop: "4px" }}>{n.text}</div>
-                                        <div style={{ fontSize: "11px", color: "#888", marginTop: "6px" }}>
-                                            {n.meta} • {n.createdAt}
+                                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
+                                            <strong>{n.title}</strong>
+                                            <span style={{ color: "#888", fontSize: "11px" }}>{n.createdAt}</span>
                                         </div>
+                                        <div style={{ fontSize: "12px", color: "#ddd", marginTop: "4px" }}>{n.text}</div>
+                                        {n.meta && <div style={{ fontSize: "11px", color: "#999", marginTop: "2px" }}>{n.meta}</div>}
                                     </div>
-                                ))}
-                            </div>
+                                ))
+                            )}
                         </div>
                     </div>
                 )}
 
-                {/* Bewertungs-Modal */}
+                {/* Bewertungs-Popup */}
                 {activeReviewInserat && (
                     <div
                         style={{
                             position: "fixed",
                             inset: 0,
-                            backgroundColor: "rgba(0,0,0,0.75)",
                             zIndex: 1100,
+                            backgroundColor: "rgba(0,0,0,0.75)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -1405,16 +1469,18 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     >
                         <div
                             style={{
-                                backgroundColor: "#181818",
+                                width: "100%",
+                                maxWidth: "480px",
+                                backgroundColor: "#191919",
                                 border: "1px solid #333",
                                 borderRadius: "12px",
-                                maxWidth: "480px",
-                                width: "100%",
-                                padding: "20px"
+                                padding: "20px",
+                                maxHeight: "85vh",
+                                overflowY: "auto"
                             }}
                         >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                                <h3 style={{ margin: 0, fontSize: "1rem" }}>Bewertung: {activeReviewInserat.title}</h3>
+                                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>Bewertung: {activeReviewInserat.title}</h2>
                                 <button
                                     type="button"
                                     onClick={closeReviewPopup}
@@ -1424,67 +1490,45 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                 </button>
                             </div>
 
-                            <form onSubmit={handleAddReview} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                            <form onSubmit={handleAddReview} style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "16px" }}>
                                 <input
                                     type="text"
-                                    placeholder="Ihr Name / Firma"
+                                    placeholder="Ihr Name"
                                     value={reviewAuthor}
                                     onChange={(e) => setReviewAuthor(e.target.value)}
-                                    style={{
-                                        backgroundColor: "#222",
-                                        border: "1px solid #3a3a3a",
-                                        borderRadius: "6px",
-                                        padding: "8px 10px",
-                                        color: "#fff",
-                                        fontSize: "13px"
-                                    }}
+                                    style={{ padding: "8px 10px", borderRadius: "6px", border: "1px solid #3a3a3a", backgroundColor: "#222", color: "#fff" }}
                                 />
-
                                 <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                                    {stars.map((s) => {
-                                        const active = s <= reviewRating;
-                                        return (
-                                            <button
-                                                key={s}
-                                                type="button"
-                                                onClick={() => handleSelectRating(s)}
-                                                style={{
-                                                    background: "none",
-                                                    border: "none",
-                                                    cursor: "pointer",
-                                                    padding: "2px",
-                                                    color: active ? "#facc15" : "#555"
-                                                }}
-                                            >
-                                                <Star size={20} fill={active ? "#facc15" : "none"} />
-                                            </button>
-                                        );
-                                    })}
-                                    <span style={{ fontSize: "12px", color: "#aaa", marginLeft: "6px" }}>{reviewRating} / 5</span>
+                                    <span style={{ fontSize: "12px", color: "#aaa" }}>Sterne:</span>
+                                    {stars.map((s) => (
+                                        <button
+                                            key={s}
+                                            type="button"
+                                            onClick={() => handleSelectRating(s)}
+                                            style={{ background: "none", border: "none", cursor: "pointer", padding: "2px" }}
+                                        >
+                                            <Star
+                                                size={18}
+                                                color="#fbbf24"
+                                                fill={s <= (reviewRating || starRating) ? "#fbbf24" : "none"}
+                                            />
+                                        </button>
+                                    ))}
                                 </div>
-
                                 <textarea
                                     rows={3}
                                     placeholder="Kommentar zum Objekt..."
                                     value={reviewComment}
                                     onChange={(e) => setReviewComment(e.target.value)}
-                                    style={{
-                                        backgroundColor: "#222",
-                                        border: "1px solid #3a3a3a",
-                                        borderRadius: "6px",
-                                        padding: "8px 10px",
-                                        color: "#fff",
-                                        fontSize: "13px"
-                                    }}
+                                    style={{ padding: "8px 10px", borderRadius: "6px", border: "1px solid #3a3a3a", backgroundColor: "#222", color: "#fff", resize: "vertical" }}
                                 />
-
                                 <button
                                     type="submit"
                                     style={{
                                         padding: "9px 14px",
                                         borderRadius: "6px",
                                         border: "1px solid #e62b2b",
-                                        backgroundColor: "#341414",
+                                        backgroundColor: "#331414",
                                         color: "#ff8b8b",
                                         fontWeight: "bold",
                                         cursor: "pointer"
@@ -1494,28 +1538,17 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                 </button>
                             </form>
 
-                            {activeReviews.length > 0 && (
-                                <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                                    {activeReviews.map((r) => (
-                                        <div
-                                            key={r.id}
-                                            style={{
-                                                backgroundColor: "#202020",
-                                                border: "1px solid #2c2c2c",
-                                                borderRadius: "6px",
-                                                padding: "10px",
-                                                fontSize: "12px"
-                                            }}
-                                        >
-                                            <div style={{ display: "flex", justifyContent: "space-between" }}>
-                                                <strong>{r.author}</strong>
-                                                <span style={{ color: "#facc15" }}>★ {r.rating}/5</span>
-                                            </div>
-                                            <div style={{ color: "#ddd", marginTop: "4px" }}>{r.comment}</div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                                {activeReviews.map((r) => (
+                                    <div key={r.id} style={{ padding: "10px", backgroundColor: "#202020", borderRadius: "6px", fontSize: "12px" }}>
+                                        <div style={{ display: "flex", justifyContent: "space-between" }}>
+                                            <strong>{r.author}</strong>
+                                            <span style={{ color: "#fbbf24" }}>{r.rating}/5 ★ • {r.createdAt}</span>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
+                                        <div style={{ color: "#ddd", marginTop: "4px" }}>{r.comment}</div>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 )}

@@ -1,5 +1,8 @@
 import React, { useMemo, useRef, useState } from "react";
 import validator from "validator";
+
+import { useScrollIntoView } from "@reactuses/core";
+
 import {
     Building2,
     PlusCircle,
@@ -73,6 +76,8 @@ export default function MaklerDashboard({
         setEmailError("");
         return true;
     };
+
+
 
     const handleEmailChange = (e) => {
         const value = e.target.value;
@@ -995,6 +1000,7 @@ export default function MaklerDashboard({
                                     placeholder="E-Mail *"
                                     value={leadEmail}
                                     onChange={handleEmailChange}
+                                    onFocus={useScrollIntoView}
                                     style={{
                                         ...inputStyle,
                                         borderColor: emailError ? "#ef4444" : "#3d3d3d"

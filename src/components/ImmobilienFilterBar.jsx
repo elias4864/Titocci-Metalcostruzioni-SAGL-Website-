@@ -183,6 +183,12 @@ export function ImmobilienFilterBar({
         }
     };
 
+    const { scrollIntoView, cancel } = useScrollIntoView(targetRef, {
+        duration: 600,
+        offset: 80,
+        onScrollFinish: () => targetRef.current?.focus(),
+    });
+
     const activeFilterCount = [
         Boolean(safeFilters.ortQuery),
         Boolean(safeFilters.minZimmer),
