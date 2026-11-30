@@ -8,6 +8,8 @@ import {
     ShieldCheck,
     ArrowUpDown
 } from "lucide-react";
+import {useScrollIntoView} from "@reactuses/core";
+import * as targetRef from "immer";
 
 const TICINO_LOCATIONS = [
     "Locarno TI",

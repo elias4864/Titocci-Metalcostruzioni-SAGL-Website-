@@ -27,6 +27,7 @@ import ImmobilienFilterBar from "../components/ImmobilienFilterBar.jsx";
 import KundenObjektVergleich from "../components/KundenObjektVergleich.jsx";
 import MaklerDashboard from "../components/MaklerDashboard.jsx";
 
+
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 const STORAGE_KEY_INSERATE = "titocci_immobilien_inserate";
 const STORAGE_KEY_FAVORITES = "titocci_immobilien_favoriten";
@@ -43,6 +44,9 @@ const INITIAL_FILTERS = {
     metallFeature: "alle",
     sortierung: "neu"
 };
+
+
+
 
 const FALLBACK_INIT_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -515,21 +519,29 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
     const closeReviewPopup = () => setActiveReviewInseratId(null);
 
+    // Speichert eine neue Bewertung inklusive Kommentar für das aktuell geöffnete Inserat
     const handleAddReview = (e) => {
         e.preventDefault();
         if (!activeReviewInseratId || !reviewComment.trim()) return;
 
         const finalRating = Number(reviewRating || starRating) || 5;
+        const authorName =
+            reviewAuthor.trim() ||
+            activeMockUser?.firmaOderName ||
+            "Anonymer Besucher";
+
         const newReview = {
             id: Date.now(),
-            author: reviewAuthor.trim() || activeMockUser?.firmaOderName || "Anonymer Besucher",
+            author: authorName,
             rating: finalRating,
             comment: reviewComment.trim(),
             createdAt: new Date().toISOString().slice(0, 10)
         };
 
         setReviewsByInserat((prev) => {
-            const currentList = Array.isArray(prev[activeReviewInseratId]) ? prev[activeReviewInseratId] : [];
+            const currentList = Array.isArray(prev[activeReviewInseratId])
+                ? prev[activeReviewInseratId]
+                : [];
             return {
                 ...prev,
                 [activeReviewInseratId]: [newReview, ...currentList]
@@ -538,7 +550,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
         const targetInserat = inserate.find((item) => item.id === activeReviewInseratId);
         pushNotification({
-            title: "Bewertung gespeichert",
+            title: "Kommentar & Bewertung gespeichert",
             text: `${newReview.rating}/5 Sterne von ${newReview.author} für ${targetInserat?.title || "Inserat"}`,
             meta: targetInserat?.ort || "Tessin TI"
         });
@@ -546,15 +558,33 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         setReviewComment("");
     };
 
+    // Berechnet Durchschnitt und Anzahl der Bewertungen für ein Inserat
     const getRatingSummary = (inseratId) => {
-        const list = Array.isArray(reviewsByInserat[inseratId]) ? reviewsByInserat[inseratId] : [];
+        const list = Array.isArray(reviewsByInserat[inseratId])
+            ? reviewsByInserat[inseratId]
+            : [];
         if (list.length === 0) return { avg: null, count: 0 };
+
         const sum = list.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
         return {
             avg: (sum / list.length).toFixed(1),
             count: list.length
         };
     };
+
+    // Sortiert aktive, bewertete Inserate nach Durchschnitt und Anzahl Bewertungen
+    const rankedInserate = inserate
+        .filter((item) => item.status === "Aktiv")
+        .map((item) => ({
+            ...item,
+            ranking: getRatingSummary(item.id)
+        }))
+        .filter((item) => item.ranking.count > 0)
+        .sort((a, b) => {
+            const ratingDifference = Number(b.ranking.avg) - Number(a.ranking.avg);
+            if (ratingDifference !== 0) return ratingDifference;
+            return b.ranking.count - a.ranking.count;
+        });
 
     const toggleFavorite = (item) => {
         setFavoriteIds((prev) => {
@@ -1452,6 +1482,116 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                         </div>
                     </div>
                 )}
+
+
+                {/* TOP IMMOBILIEN RANKING */}
+                {activeMainTab === "kunden" && (
+                    <section
+                        style={{
+                            marginBottom: "25px",
+                            padding: "20px",
+                            background: "linear-gradient(135deg, #241717, #171717)",
+                            border: "1px solid #633030",
+                            borderRadius: "12px"
+                        }}
+                    >
+                        <div style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "10px",
+                            marginBottom: "16px"
+                        }}>
+                            <Star size={22} color="#fbbf24" fill="#fbbf24" />
+                            <h2 style={{ margin: 0, fontSize: "20px" }}>
+                                Immobilien-Ranking
+                            </h2>
+                            <span style={{
+                                marginLeft: "auto",
+                                color: "#aaa",
+                                fontSize: "11px"
+                            }}>
+                TOP 3
+            </span>
+                        </div>
+
+                        {rankedInserate.length === 0 ? (
+                            <p style={{ color: "#aaa", fontSize: "13px" }}>
+                                Noch keine Kundenbewertungen vorhanden.
+                            </p>
+                        ) : (
+                            <div style={{
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                                gap: "12px"
+                            }}>
+                                {rankedInserate.slice(0, 3).map((item, index) => {
+                                    const medals = ["🥇", "🥈", "🥉"];
+
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            style={{
+                                                padding: "14px",
+                                                background: "#202020",
+                                                border: index === 0
+                                                    ? "1px solid #d6a936"
+                                                    : "1px solid #383838",
+                                                borderRadius: "9px"
+                                            }}
+                                        >
+                                            <div style={{
+                                                fontSize: "24px",
+                                                marginBottom: "8px"
+                                            }}>
+                                                {medals[index]}
+                                                <span style={{
+                                                    marginLeft: "8px",
+                                                    color: "#fbbf24",
+                                                    fontSize: "12px",
+                                                    fontWeight: "bold"
+                                                }}>
+                                    PLATZ {index + 1}
+                                </span>
+                                            </div>
+
+                                            <strong style={{
+                                                display: "block",
+                                                fontSize: "14px",
+                                                marginBottom: "5px"
+                                            }}>
+                                                {item.title}
+                                            </strong>
+
+                                            <div style={{
+                                                color: "#ff8b8b",
+                                                fontSize: "12px"
+                                            }}>
+                                                {item.ort}
+                                            </div>
+
+                                            <div style={{
+                                                marginTop: "10px",
+                                                color: "#fbbf24",
+                                                fontSize: "17px",
+                                                fontWeight: "bold"
+                                            }}>
+                                                ★ {item.ranking.avg} / 5
+                                            </div>
+
+                                            <div style={{
+                                                color: "#aaa",
+                                                fontSize: "11px"
+                                            }}>
+                                                {item.ranking.count} Kundenbewertungen
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
+                )}
+
 
                 {/* Bewertungs-Popup */}
                 {activeReviewInserat && (
