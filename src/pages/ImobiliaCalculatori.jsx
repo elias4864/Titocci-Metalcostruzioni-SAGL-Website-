@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import emailjs from '@emailjs/browser';
+import html2pdf from 'html2pdf.js';
 import SEO from '../pages/SEO.jsx';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 
@@ -120,6 +121,9 @@ export default function HousePriceCalculator() {
 
     const currentYear = new Date().getFullYear();
     const currentGroesse = useMemo(() => getGroesseCategory(Number(qm) || 0), [qm]);
+    const [bruttoEinkommen, setBruttoEinkommen] = useState(120000);
+    const [eigenkapitalProzent, setEigenkapitalProzent] = useState(20);
+    const [savedVariants, setSavedVariants] = useState([]);
 
 
 
@@ -141,6 +145,118 @@ export default function HousePriceCalculator() {
             }
         };
     }, [panoramaUrl]);
+
+
+
+    const calculateSwissFinancing = (propertyPrice, ekPercent, interestRate, annualIncome) => {
+        const safePrice = Math.max(0, Number(propertyPrice) || 0);
+        const safeEkPct = Math.min(80, Math.max(20, Number(ekPercent) || 20));
+        const safeRate = Math.max(0, Number(interestRate) || 2.5);
+        const safeIncome = Math.max(0, Number(annualIncome) || 0);
+
+        const eigenkapital = safePrice * (safeEkPct / 100);
+        const fremdkapital = Math.max(0, safePrice - eigenkapital);
+        const hypothekTotal = fremdkapital;
+
+        // 1. Hypothek max. 66.67% des Objektwerts, Rest ist 2. Hypothek
+        const ersteHypothekMax = safePrice * (2 / 3);
+        const zweiteHypothek = Math.max(0, hypothekTotal - ersteHypothekMax);
+
+        // 2. Hypothek muss innert max. 15 Jahren amortisiert werden
+        const amortisationJahr = zweiteHypothek / 15;
+        const amortisationMonat = amortisationJahr / 12;
+
+        // Kalkulatorischer Zins (5%) + 1% Nebenkosten/Unterhalt + Amortisation
+        const kalkulatorischerZinsJahr = hypothekTotal * 0.05;
+        const nebenkostenJahr = safePrice * 0.01;
+        const tragbarkeitKostenJahr = kalkulatorischerZinsJahr + nebenkostenJahr + amortisationJahr;
+        const tragbarkeitKostenMonat = tragbarkeitKostenJahr / 12;
+
+        // 1/3-Regel: Kosten dürfen max. 33.33% des Bruttoeinkommens ausmachen
+        const belastungProzent = safeIncome > 0 ? (tragbarkeitKostenJahr / safeIncome) * 100 : 100;
+        const istTragbar = safeIncome > 0 && belastungProzent <= 33.34;
+        const benoetigtesEinkommen = tragbarkeitKostenJahr * 3;
+
+        // Effektive Zinsbelastung zum eingegebenen Zinssatz
+        const effektiverZinsMonat = (hypothekTotal * (safeRate / 100)) / 12;
+
+        return {
+            eigenkapital,
+            fremdkapital,
+            hypothekTotal,
+            zweiteHypothek,
+            amortisationMonat,
+            tragbarkeitKostenMonat,
+            belastungProzent,
+            istTragbar,
+            benoetigtesEinkommen,
+            effektiverZinsMonat,
+        };
+    };
+
+    const getActivePropertyContext = () => {
+        if (result) {
+            return {
+                ...result,
+                hasCalculatedResult: true,
+            };
+        }
+
+        const cantonObj = CANTON_FACTORS[canton] || CANTON_FACTORS.CH;
+        const locationObj = LOCATION_FACTORS[location] || LOCATION_FACTORS.suburb;
+        const conditionObj = CONDITION_FACTORS[condition] || CONDITION_FACTORS.good;
+        const safeQm = Math.max(10, Number(qm) || 75);
+        const pricePerQm =
+            locationObj.basePrice *
+            cantonObj.factor *
+            conditionObj.multiplier *
+            currentGroesse.multiplier;
+        const totalPrice = pricePerQm * safeQm;
+
+        return {
+            qm: safeQm,
+            canton,
+            cantonName: cantonObj.name,
+            location,
+            locationName: locationObj.name,
+            condition,
+            conditionName: conditionObj.name,
+            year,
+            personen,
+            zinssatz,
+            pricePerQm,
+            totalPrice,
+            eigenkapital20: totalPrice * 0.2,
+            monatlicherZins: (totalPrice * 0.8 * (Number(zinssatz) / 100)) / 12,
+            pdfName: uploadedPdf?.name || '',
+            hasCalculatedResult: false,
+        };
+    };
+
+    const financing = useMemo(() => {
+        const basePrice = result?.totalPrice ?? getActivePropertyContext().totalPrice;
+        return calculateSwissFinancing(basePrice, eigenkapitalProzent, zinssatz, bruttoEinkommen);
+    }, [result, qm, canton, location, condition, currentGroesse, eigenkapitalProzent, zinssatz, bruttoEinkommen]);
+
+    const handleSaveVariant = () => {
+        const current = getActivePropertyContext();
+        setSavedVariants((prev) => {
+            const next = [
+                ...prev,
+                {
+                    id: Date.now(),
+                    label: `${current.cantonName} · ${current.qm} m²`,
+                    totalPrice: Math.round(current.totalPrice),
+                    pricePerQm: Math.round(current.pricePerQm),
+                    eigenkapital: Math.round(financing.eigenkapital),
+                    monatlichEffektiv: Math.round(financing.effektiverZinsMonat + financing.amortisationMonat),
+                    tragbar: financing.istTragbar,
+                },
+            ];
+            return next.slice(-3);
+        });
+    };
+
 
 
 
@@ -223,13 +339,7 @@ export default function HousePriceCalculator() {
         pdfUrlRef.current = nextUrl;
     };
 
-    const getActivePropertyContext = () => {
-        if (result) {
-            return {
-                ...result,
-                hasCalculatedResult: true,
-            };
-        }}
+
 
     useEffect(() => {
         return () => {
@@ -646,6 +756,8 @@ export default function HousePriceCalculator() {
         html2pdf().from(reportRef.current).set(options).save();
     };
 
+
+
     const handleExportCsv = () => {
         if (!result) return;
 
@@ -724,6 +836,10 @@ export default function HousePriceCalculator() {
             });
         }
     };
+
+
+
+
 
     const sendEmailCalc = async (
         calculatedTotalPrice,
@@ -992,6 +1108,146 @@ export default function HousePriceCalculator() {
                             </div>
                         )}
                     </div>
+
+                    <div className="space-y-4">
+                        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    Schweizer Tragbarkeits- &amp; Amortisations-Check
+                                </h3>
+                                <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ${
+                                        financing.istTragbar
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                >
+                        {financing.istTragbar ? (
+                            <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Tragbar ({financing.belastungProzent.toFixed(1)} % vom Einkommen)
+                            </>
+                        ) : (
+                            <>
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                Knapp ({financing.belastungProzent.toFixed(1)} % · Richtwert ≤ 33 %)
+                            </>
+                        )}
+                    </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700">
+                                        Brutto-Haushaltseinkommen / Jahr (CHF)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={30000}
+                                        step={5000}
+                                        value={bruttoEinkommen}
+                                        onChange={(e) => setBruttoEinkommen(Number(e.target.value))}
+                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700">
+                                        Eigenkapital-Anteil: {eigenkapitalProzent} % (
+                                        {Math.round(financing.eigenkapital).toLocaleString('de-CH')} CHF)
+                                    </label>
+                                    <input
+                                        type="range"
+                                        min={20}
+                                        max={60}
+                                        step={5}
+                                        value={eigenkapitalProzent}
+                                        onChange={(e) => setEigenkapitalProzent(Number(e.target.value))}
+                                        className="mt-2 w-full"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-sm">
+                                <div className="rounded-lg bg-white p-3 border border-slate-200">
+                                    <div className="text-xs text-slate-500">2. Hypothek</div>
+                                    <div className="font-semibold">
+                                        {Math.round(financing.zweiteHypothek).toLocaleString('de-CH')} CHF
+                                    </div>
+                                </div>
+                                <div className="rounded-lg bg-white p-3 border border-slate-200">
+                                    <div className="text-xs text-slate-500">Amortisation / Mt.</div>
+                                    <div className="font-semibold">
+                                        {Math.round(financing.amortisationMonat).toLocaleString('de-CH')} CHF
+                                    </div>
+                                </div>
+                                <div className="rounded-lg bg-white p-3 border border-slate-200">
+                                    <div className="text-xs text-slate-500">Kalk. Kosten / Mt.</div>
+                                    <div className="font-semibold">
+                                        {Math.round(financing.tragbarkeitKostenMonat).toLocaleString('de-CH')} CHF
+                                    </div>
+                                </div>
+                                <div className="rounded-lg bg-white p-3 border border-slate-200">
+                                    <div className="text-xs text-slate-500">Mindesteinkommen</div>
+                                    <div className="font-semibold">
+                                        {Math.round(financing.benoetigtesEinkommen).toLocaleString('de-CH')} CHF
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={handleSaveVariant}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                >
+                                    + Als Vergleichsvariante merken
+                                </button>
+                            </div>
+                        </div>
+
+                        {savedVariants.length > 0 && (
+                            <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
+                                <div className="mb-2 flex items-center justify-between">
+                                    <h4 className="text-sm font-semibold text-slate-900">Varianten-Vergleich</h4>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSavedVariants([])}
+                                        className="text-xs text-slate-500 hover:text-slate-800"
+                                    >
+                                        Alle löschen
+                                    </button>
+                                </div>
+                                <table className="w-full text-left text-xs">
+                                    <thead>
+                                    <tr className="border-b border-slate-200 text-slate-500">
+                                        <th className="py-2">Objekt</th>
+                                        <th className="py-2">Richtwert</th>
+                                        <th className="py-2">CHF / m²</th>
+                                        <th className="py-2">Eigenkapital</th>
+                                        <th className="py-2">Zins + Amort. / Mt.</th>
+                                        <th className="py-2">Tragbarkeit</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {savedVariants.map((v) => (
+                                        <tr key={v.id} className="border-b border-slate-100 last:border-0">
+                                            <td className="py-2 font-medium">{v.label}</td>
+                                            <td className="py-2">{v.totalPrice.toLocaleString('de-CH')} CHF</td>
+                                            <td className="py-2">{v.pricePerQm.toLocaleString('de-CH')} CHF</td>
+                                            <td className="py-2">{v.eigenkapital.toLocaleString('de-CH')} CHF</td>
+                                            <td className="py-2">{v.monatlichEffektiv.toLocaleString('de-CH')} CHF</td>
+                                            <td className="py-2">{v.tragbar ? 'Ja' : 'Knapp'}</td>
+                                        </tr>
+                                    ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                    );
+
+
 
 
                     <div style={{ marginTop: '16px', padding: '14px', border: '1px solid #d1d5db', borderRadius: '8px' }}>
