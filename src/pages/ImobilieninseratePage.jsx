@@ -45,8 +45,8 @@ const INITIAL_INSERATE = [
         image: Dachterasse,
         tag: "Neu",
         status: "Aktiv",
-        verantwortlich: "Leitung Tessin",
-        metallbauNote: "BKP 272.1: Panoramageländer nach SIA 358 montiert"
+        verantwortlich: "Leitung / Admin",
+        metallbauNote: "BKP 272.1: Panoramageländer nach SIA 358 kalkuliert & montiert"
     },
     {
         id: 2,
@@ -59,8 +59,8 @@ const INITIAL_INSERATE = [
         image: Steinhaus,
         tag: "Exklusiv",
         status: "Aktiv",
-        verantwortlich: "Makler Vallemaggia",
-        metallbauNote: "Gartentor & Aussentreppe feuerverzinkt"
+        verantwortlich: "Makler Tessin",
+        metallbauNote: "Gartentor & Aussentreppe kalkuliert und feuerverzinkt"
     },
     {
         id: 3,
@@ -73,8 +73,8 @@ const INITIAL_INSERATE = [
         image: Innenhof,
         tag: "Ruhig",
         status: "Entwurf",
-        verantwortlich: "Leitung Tessin",
-        metallbauNote: "Balkonbrüstung Glas/Stahl – Freigabe ausstehend"
+        verantwortlich: "Metallbau-Offerte",
+        metallbauNote: "Balkonbrüstung Glas/Stahl – SIA-358-Prüfung offen"
     }
 ];
 
@@ -112,8 +112,8 @@ const DEMO_NEUE_INSERATE = [
         image: Locarno,
         tag: "Neu eingestellt",
         status: "Aktiv",
-        verantwortlich: "Leitung Tessin",
-        metallbauNote: "Seeseitige Balkongeländer saniert"
+        verantwortlich: "Makler Tessin",
+        metallbauNote: "Seeseitige Balkongeländer kalkuliert & saniert"
     },
     {
         title: "Casa unifamiliare moderna",
@@ -125,8 +125,8 @@ const DEMO_NEUE_INSERATE = [
         image: Steinhaus,
         tag: "Neu eingestellt",
         status: "Entwurf",
-        verantwortlich: "Makler Locarno",
-        metallbauNote: "Einfahrtstor & Sichtschutz in Vorbereitung"
+        verantwortlich: "Metallbau-Offerte",
+        metallbauNote: "Einfahrtstor & Sichtschutz – SIA-358-Prüfung offen"
     },
     {
         title: "Loft luminoso con terrazza",
@@ -138,8 +138,8 @@ const DEMO_NEUE_INSERATE = [
         image: Dachterasse,
         tag: "Neu eingestellt",
         status: "Aktiv",
-        verantwortlich: "Leitung Tessin",
-        metallbauNote: "Terrassengeländer pulverbeschichtet"
+        verantwortlich: "Leitung / Admin",
+        metallbauNote: "Terrassengeländer kalkuliert und pulverbeschichtet"
     }
 ];
 
@@ -280,7 +280,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                 phone: "+41 91 922 40 10",
                 objektTitle: "Attico con terrazza panoramica (Locarno TI)",
                 status: "Neu",
-                verantwortlich: "Leitung Tessin",
+                verantwortlich: "Leitung / Admin",
                 date: "28.11.2026",
                 note: "Interesse an Besichtigung und Geländer-Offerte"
             },
@@ -291,7 +291,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                 phone: "+41 79 334 12 88",
                 objektTitle: "Rustico ristrutturato con giardino (Avegno TI)",
                 status: "Besichtigung",
-                verantwortlich: "Makler Vallemaggia",
+                verantwortlich: "Makler Tessin",
                 date: "27.11.2026",
                 note: "Besichtigungstermin vor Ort für Samstag vereinbart"
             }
@@ -487,22 +487,36 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     };
 
     const handleUpdateStatus = (id, newStatus) => {
+        const target = inserate.find((item) => item.id === id);
         setInserate((prev) =>
             prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
         );
         pushNotification({
-            title: "Status durch Leitung/Makler aktualisiert",
-            text: `Objekt #${id} steht nun auf "${newStatus}".`
+            title: newStatus === "Aktiv" ? "Objekt für Team & Kunden freigegeben" : "Status aktualisiert",
+            text: `"${target?.title || `Objekt #${id}`}" steht nun auf "${newStatus}".`,
+            meta: target?.verantwortlich || "Leitung / Admin"
         });
     };
 
     const handleAssignOwner = (id, owner) => {
+        const target = inserate.find((item) => item.id === id);
         setInserate((prev) =>
             prev.map((item) => (item.id === id ? { ...item, verantwortlich: owner } : item))
         );
         pushNotification({
-            title: "Zuständigkeit zugewiesen",
-            text: `Objekt #${id} wurde "${owner}" zugewiesen.`
+            title: "Zuständigkeit aktualisiert",
+            text: `"${target?.title || `Objekt #${id}`}" ist jetzt "${owner}" zugewiesen.`
+        });
+    };
+
+    const handleAssignLeadOwner = (leadId, owner) => {
+        const targetLead = leads.find((l) => l.id === leadId);
+        setLeads((prev) =>
+            prev.map((l) => (l.id === leadId ? { ...l, verantwortlich: owner } : l))
+        );
+        pushNotification({
+            title: "Lead-Zuständigkeit zugewiesen",
+            text: `Lead "${targetLead?.name || `#${leadId}`}" geht an "${owner}".`
         });
     };
 
@@ -511,6 +525,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         pushNotification({
             title: "Neues Objekt erfasst",
             text: `${newItem.title} (${newItem.ort}) – ${newItem.preis}`,
+            meta: `${newItem.status} • ${newItem.verantwortlich}`,
             openPopup: true
         });
     };
@@ -525,7 +540,8 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         setLeads((prev) => [newLead, ...prev]);
         pushNotification({
             title: "Neuer Interessent erfasst",
-            text: `${newLead.name} – ${newLead.objektTitle}`
+            text: `${newLead.name} – ${newLead.objektTitle}`,
+            meta: newLead.verantwortlich || "Leitung / Admin"
         });
     };
 
@@ -537,7 +553,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             phone: "+41 91 000 00 00",
             objektTitle: `${item.title} (${item.ort})`,
             status: "Neu",
-            verantwortlich: item.verantwortlich || "Leitung Tessin",
+            verantwortlich: item.verantwortlich || "Leitung / Admin",
             date: new Date().toLocaleDateString("de-CH"),
             note: `Besichtigungs- & Beratungsanfrage für Objekt (${item.preis})`
         };
@@ -627,7 +643,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             }}
         >
             <div style={{ maxWidth: "1180px", margin: "0 auto" }}>
-                {/* Live-Toast */}
                 {notification && (
                     <div
                         style={{
@@ -657,7 +672,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 )}
 
-                {/* Header */}
                 <header
                     style={{
                         display: "flex",
@@ -774,7 +788,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 </header>
 
-                {/* Modus-Switch: Kundenansicht vs. Leiter- & Makler-Dashboard */}
+                {/* Modus-Switch */}
                 <div
                     style={{
                         display: "flex",
@@ -888,7 +902,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             />
                         )}
 
-                        {/* Inserate-Grid */}
                         <div
                             style={{
                                 display: "grid",
@@ -993,7 +1006,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                 </div>
                                             )}
 
-                                            {/* Bewertung & Vergleich */}
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px" }}>
                                                 <button
                                                     type="button"
@@ -1036,7 +1048,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                 </button>
                                             </div>
 
-                                            {/* Karte / StreetView Toggle */}
                                             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                                                 <button
                                                     type="button"
@@ -1059,7 +1070,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                 </button>
 
                                                 <Link
-                                                    to="/calculatori"
+                                                    to="/immobilien-preisrechner"
                                                     state={{
                                                         titel: item.title,
                                                         ort: item.ort,
@@ -1178,6 +1189,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                         onCreateInserat={handleCreateInseratFromMakler}
                         onUpdateStatus={handleUpdateStatus}
                         onAssignOwner={handleAssignOwner}
+                        onAssignLeadOwner={handleAssignLeadOwner}
                         onDeleteInserat={handleDeleteInserat}
                         onAddLead={handleAddLead}
                         onUpdateLeadStatus={handleUpdateLeadStatus}
@@ -1185,7 +1197,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     />
                 )}
 
-                {/* Bewertungs-Modal */}
                 {activeReviewInserat && (
                     <div
                         style={{
@@ -1317,7 +1328,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 )}
 
-                {/* Neuigkeiten-Popup */}
                 {isInfoPopupOpen && (
                     <div
                         style={{
