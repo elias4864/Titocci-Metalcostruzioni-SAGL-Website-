@@ -5,7 +5,6 @@ import {
     X,
     MapPin,
     RotateCcw,
-    Sparkles,
     ShieldCheck,
     ArrowUpDown
 } from "lucide-react";
@@ -25,48 +24,28 @@ const TICINO_LOCATIONS = [
     "Mendrisio TI"
 ];
 
-export default function ImmobilienFilterBar({ lang = "de" }) {
-    const initialFilters = {
-        ortQuery: "",
-        minZimmer: "",
-        minPreis: "",
-        maxPreis: "",
-        metallFeature: "alle",
-        transaktion: "alle",
-        sortierung: "neu"
-    };
-
+export default function ImmobilienFilterBar({
+                                                lang = "de",
+                                                filters,
+                                                onChangeFilters,
+                                                onReset,
+                                                totalCount = 0
+                                            }) {
     const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const [showAdvanced, setShowAdvanced] = useState(false);
     const autocompleteRef = useRef(null);
     const inputRef = useRef(null);
 
-        const [filters, setFilters] = useState(initialFilters);
-
-        const onChangeFilters = (newFilters) => {
-            setFilters(newFilters);
-        };
-
-        const onReset = () => {
-            setFilters(initialFilters);
-        };
-
-        const totalCount = 0;
-
     const isIt = lang === "it";
 
-
-    // Text translations
     const t = {
         searchPlaceholder: isIt
             ? "Cerca per località, via o parola chiave..."
-            : "Nach Ort, Region oder Stichwort suchen...",
-        filterLabel: isIt ? "Filtri" : "Filter",
+            : "Nach Ort, Objekt oder Stichwort suchen...",
         advancedFilters: isIt ? "Filtri avanzati" : "Erweiterte Filter",
         resetAll: isIt ? "Ripristina filtri" : "Filter zurücksetzen",
         resultsFound: isIt ? "immobili trovati" : "Objekte gefunden",
-        allTypes: isIt ? "Tutti i tipi" : "Alle Objekttypen",
         rooms: isIt ? "Locali" : "Zimmer",
         allRooms: isIt ? "Tutti i locali" : "Alle Zimmer",
         priceMin: isIt ? "Prezzo da (CHF)" : "Preis ab (CHF)",
@@ -83,18 +62,12 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
         gateFeature: isIt ? "Cancello / Griglie di sicurezza" : "Einfahrtstor / Schutzgitter"
     };
 
-    // Prepare combined location list
     const combinedLocations = Array.from(new Set(TICINO_LOCATIONS));
-
-    // Filter autocomplete suggestions based on query
     const searchTrimmed = (filters.ortQuery || "").trim().toLowerCase();
     const suggestions = combinedLocations.filter((ort) =>
         ort.toLowerCase().includes(searchTrimmed)
     );
 
-
-
-    // Close autocomplete on click outside
     useEffect(() => {
         function handleClickOutside(e) {
             if (autocompleteRef.current && !autocompleteRef.current.contains(e.target)) {
@@ -133,6 +106,7 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
         Boolean(filters.minZimmer),
         Boolean(filters.minPreis),
         Boolean(filters.maxPreis),
+        Boolean(filters.minPersonen),
         filters.metallFeature && filters.metallFeature !== "alle",
         filters.transaktion && filters.transaktion !== "alle"
     ].filter(Boolean).length;
@@ -293,7 +267,7 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                     })}
                 </div>
 
-                {/* Sortierung Dropdown */}
+                {/* Sortierung & Erweiterte Filter */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" }}>
                     <ArrowUpDown size={15} color="#888" />
                     <select
@@ -316,7 +290,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         <option value="flaeche_desc">{t.sortAreaDesc}</option>
                     </select>
 
-                    {/* Toggle Advanced Filters Button */}
                     <button
                         type="button"
                         onClick={() => setShowAdvanced((prev) => !prev)}
@@ -365,7 +338,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         gap: "14px"
                     }}
                 >
-                    {/* Preis Min */}
                     <div>
                         <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "6px" }}>
                             {t.priceMin}
@@ -390,7 +362,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         />
                     </div>
 
-                    {/* Preis Max */}
                     <div>
                         <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "6px" }}>
                             {t.priceMax}
@@ -415,7 +386,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         />
                     </div>
 
-                    {/* USP Metallbau Feature Filter */}
                     <div>
                         <label style={{ display: "block", fontSize: "12px", color: "#e62b2b", fontWeight: "bold", marginBottom: "6px" }}>
                             <ShieldCheck size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
@@ -443,7 +413,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         </select>
                     </div>
 
-                    {/* Reset Button */}
                     <div style={{ display: "flex", alignItems: "flex-end" }}>
                         <button
                             type="button"
@@ -491,7 +460,6 @@ export default function ImmobilienFilterBar({ lang = "de" }) {
                         {totalCount} {t.resultsFound}
                     </span>
 
-                    {/* Filter Badges */}
                     {filters.ortQuery && (
                         <span
                             style={{

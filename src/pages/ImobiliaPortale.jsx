@@ -1,8 +1,13 @@
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useScrollIntoView } from "@reactuses/core";
 import {
-    Calculator, LogIn, LogOut, UserPlus, Heart,
-    Building2, Send, CheckCircle2, Trash2
+    Calculator,
+    LogIn,
+    LogOut,
+    UserPlus,
+    Heart,
+    Building2,
+    Send
 } from "lucide-react";
 
 const USERS_KEY = "titocci_demo_users";
@@ -91,9 +96,29 @@ export default function ImmobilienPortal() {
     const [authEmail, setAuthEmail] = useState("");
     const [authPassword, setAuthPassword] = useState("");
 
-    const [service, setService] = useState(
-        "Parapetti & Balkongeländer"
-    );
+    const emailInputRef = useRef(null);
+    const objectInputRef = useRef(null);
+    const bookingSectionRef = useRef(null);
+    const targetRef = useRef(null);
+
+    const { scrollIntoView, cancel } = useScrollIntoView(targetRef, {
+        duration: 600,
+        offset: 80,
+        onScrollFinish: () => targetRef.current?.focus()
+    });
+
+
+    const handleScrollToBooking = () => {
+        bookingSectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+        requestAnimationFrame(() => {
+            targetRef.currhandleent?.focus();
+        });
+    };
+
+    const [service, setService] = useState("Parapetti & Balkongeländer");
     const [material, setMaterial] = useState("Stahl verzinkt + Pulver");
     const [montage, setMontage] = useState("Standard-Montage");
     const [lfm, setLfm] = useState(45);
@@ -112,7 +137,6 @@ export default function ImmobilienPortal() {
     const [editObject, setEditObject] = useState(false);
     const [objectDraft, setObjectDraft] = useState("");
 
-    // Daten im Browser speichern
     useEffect(() => {
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
     }, [users]);
@@ -133,7 +157,30 @@ export default function ImmobilienPortal() {
         }
     }, [currentUser]);
 
-    // Aktuellen Benutzer mit der Benutzerliste synchronisieren
+    useEffect(() => {
+        if (showAuth) {
+            const timer = requestAnimationFrame(() => {
+                emailInputRef.current?.focus();
+            });
+            return () => cancelAnimationFrame(timer);
+        }
+    }, [showAuth, mode]);
+
+    useEffect(() => {
+        if (editObject) {
+            const timer = requestAnimationFrame(() => {
+                objectInputRef.current?.focus();
+            });
+            return () => cancelAnimationFrame(timer);
+        }
+    }, [editObject]);
+
+    useEffect(() => {
+        return () => {
+            if (typeof cancel === "function") cancel();
+        };
+    }, [cancel]);
+
     const updateUser = (updatedUser) => {
         setUsers((previous) =>
             previous.map((user) =>
@@ -163,6 +210,7 @@ export default function ImmobilienPortal() {
 
         if (!found) {
             setError("E-Mail oder Passwort ist falsch.");
+            emailInputRef.current?.focus();
             return;
         }
 
@@ -180,35 +228,30 @@ export default function ImmobilienPortal() {
             return;
         }
 
-        if(authName.length<7){
-            alert("Der Username ist zu kurz bitte einen gültigen eingeben!");
-            setError("Der Username ist zu kurz!");
+        if (authName.trim().length < 7) {
+            setError("Der Name oder die Firma muss mindestens 7 Zeichen haben.");
             return;
         }
 
-        // E-Mail überprüfen
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailRegex.test(authEmail.trim())) {
-            setError("Bitte gib eine gültige E-Mail-Adresse ein!");
-            return;
-        }
-
-        if (authEmail.trim().length < 7) {
-            setError("Die E-Mail-Adresse ist zu kurz!");
-            return;
-        }
         const cleanEmail = authEmail.trim().toLowerCase();
+
+        if (!emailRegex.test(cleanEmail) || cleanEmail.length < 7) {
+            setError("Bitte gib eine gültige E-Mail-Adresse ein.");
+            emailInputRef.current?.focus();
+            return;
+        }
 
         if (users.some((user) => user.email.toLowerCase() === cleanEmail)) {
             setError("Diese E-Mail-Adresse ist bereits registriert.");
+            emailInputRef.current?.focus();
             return;
         }
 
         const newUser = {
             id: Date.now(),
             kundenTyp: authType,
-            firmaOderName: authName.trim() || cleanEmail.split("@")[0],
+            firmaOderName: authName.trim(),
             immobilienObjekt: authObject.trim(),
             email: cleanEmail,
             password: authPassword,
@@ -231,6 +274,7 @@ export default function ImmobilienPortal() {
 
     const logout = () => {
         setCurrentUser(null);
+        setEditObject(false);
         setBookingMessage("");
     };
 
@@ -247,7 +291,6 @@ export default function ImmobilienPortal() {
         setEditObject(false);
     };
 
-    // Favoriten gehören zum jeweiligen Benutzer
     const toggleFavorite = (property) => {
         if (!currentUser) {
             openLogin();
@@ -268,24 +311,23 @@ export default function ImmobilienPortal() {
     const isFavorite = (property) =>
         currentUser?.favorites?.includes(property) || false;
 
-    // Metallbau-Kalkulator
     const total =
         Math.max(0, Number(lfm) || 0) *
         GEWERKE[service] *
         MATERIALIEN[material] *
         MONTAGE[montage];
 
-    const equity = total * (Math.min(100, Math.max(0, Number(eigenmittelQuote) || 0)) / 100);
+    const equity =
+        total * (Math.min(100, Math.max(0, Number(eigenmittelQuote) || 0)) / 100);
     const debt = total - equity;
     const yearlyInterest =
         debt * (Math.min(25, Math.max(0, Number(zinssatz) || 0)) / 100);
 
-    // Buchungsanfrage speichern
     const submitBooking = (e) => {
         e.preventDefault();
         setBookingMessage("");
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
             setBookingMessage("Bitte eine gültige E-Mail-Adresse eingeben.");
             return;
         }
@@ -293,8 +335,8 @@ export default function ImmobilienPortal() {
         const newRequest = {
             id: Date.now(),
             userId: currentUser?.id || null,
-            customer: company || "Gast",
-            email,
+            customer: company.trim() || "Gast",
+            email: email.trim(),
             phone,
             location,
             date,
@@ -310,7 +352,6 @@ export default function ImmobilienPortal() {
 
         setRequests((previous) => [newRequest, ...previous]);
         setBookingMessage("Deine Anfrage wurde gespeichert!");
-
         setNotes("");
     };
 
@@ -345,6 +386,10 @@ export default function ImmobilienPortal() {
             marginTop: "6px"
         },
         button: {
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "6px",
             padding: "10px 15px",
             background: "#e62b2b",
             color: "white",
@@ -373,8 +418,9 @@ export default function ImmobilienPortal() {
         </div>
     );
 
-    const input = (value, onChange, type = "text", placeholder = "") => (
+    const input = (value, onChange, type = "text", placeholder = "", ref = null) => (
         <input
+            ref={ref}
             style={styles.input}
             type={type}
             value={value}
@@ -397,7 +443,6 @@ export default function ImmobilienPortal() {
 
     return (
         <main style={styles.page}>
-            {/* Kopfbereich */}
             <header
                 style={{
                     maxWidth: "960px",
@@ -413,34 +458,33 @@ export default function ImmobilienPortal() {
             >
                 <div>
                     <div style={{ color: "#ff6b6b", fontSize: "11px" }}>
-                        B2B & IMMOBILIENPORTAL • TESSIN & SCHWEIZ
+                        B2B &amp; IMMOBILIENPORTAL • TESSIN &amp; SCHWEIZ
                     </div>
                     <h1 style={{ margin: "5px 0" }}>Titocci Metalcostruzioni</h1>
                     <span style={{ color: "#aaa", fontSize: "12px" }}>
-            Multisuser-Demo
-          </span>
+                        Multiuser-Demo
+                    </span>
                 </div>
 
                 {currentUser ? (
                     <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "13px" }}>
-              {currentUser.firmaOderName}
-            </span>
-                        <button style={styles.button} onClick={logout}>
+                        <span style={{ fontSize: "13px" }}>
+                            {currentUser.firmaOderName}
+                        </span>
+                        <button type="button" style={styles.button} onClick={logout}>
                             <LogOut size={14} /> Logout
                         </button>
                     </div>
                 ) : (
-                    <button style={styles.button} onClick={openLogin}>
+                    <button type="button" style={styles.button} onClick={openLogin}>
                         <LogIn size={14} /> Login / Konto
                     </button>
                 )}
             </header>
 
-            {/* Kundenprofil */}
             {currentUser && (
                 <section style={styles.card}>
-                    <h2>
+                    <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <Building2 size={19} color="#ff6b6b" /> Kundenprofil
                     </h2>
 
@@ -454,15 +498,25 @@ export default function ImmobilienPortal() {
 
                     {editObject ? (
                         <form onSubmit={saveObject}>
-                            {input(objectDraft, setObjectDraft, "text", "Immobilienobjekt")}
-                            <button style={{ ...styles.button, marginTop: "10px" }}>
-                                Speichern
-                            </button>
+                            {input(objectDraft, setObjectDraft, "text", "Immobilienobjekt", objectInputRef)}
+                            <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+                                <button type="submit" style={styles.button}>
+                                    Speichern
+                                </button>
+                                <button
+                                    type="button"
+                                    style={{ ...styles.button, background: "#333" }}
+                                    onClick={() => setEditObject(false)}
+                                >
+                                    Abbrechen
+                                </button>
+                            </div>
                         </form>
                     ) : (
                         <>
                             <p>{currentUser.immobilienObjekt || "Kein Objekt hinterlegt"}</p>
                             <button
+                                type="button"
                                 style={styles.button}
                                 onClick={() => setEditObject(true)}
                             >
@@ -473,7 +527,7 @@ export default function ImmobilienPortal() {
 
                     <hr style={{ borderColor: "#333" }} />
 
-                    <h3>
+                    <h3 style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         <Heart size={17} color="#f43f5e" /> Meine Favoriten
                     </h3>
 
@@ -490,6 +544,7 @@ export default function ImmobilienPortal() {
                         >
                             <span>{property}</span>
                             <button
+                                type="button"
                                 onClick={() => toggleFavorite(property)}
                                 style={{
                                     ...styles.button,
@@ -504,10 +559,9 @@ export default function ImmobilienPortal() {
                 </section>
             )}
 
-            {/* Metallbau-Rechner */}
             <section style={styles.card}>
-                <h2>
-                    <Calculator size={20} color="#e62b2b" /> Metallbau- & Finanzierungsrechner
+                <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <Calculator size={20} color="#e62b2b" /> Metallbau- &amp; Finanzierungsrechner
                 </h2>
 
                 <div style={styles.grid}>
@@ -541,11 +595,22 @@ export default function ImmobilienPortal() {
                         </div>
                     ))}
                 </div>
+
+                <div style={{ marginTop: "14px" }}>
+                    <button
+                        type="button"
+                        style={{ ...styles.button, background: "#333" }}
+                        onClick={handleScrollToBooking}
+                    >
+                        Zur Direkt-Buchung springen
+                    </button>
+                </div>
             </section>
 
-            {/* Direktbuchung */}
-            <section style={styles.card}>
-                <h2>Direkt-Buchung: Aufmass & Beratung</h2>
+            <section ref={bookingSectionRef} style={styles.card}>
+                <h2 ref={targetRef} tabIndex={-1}>
+                    Direkt-Buchung: Aufmass &amp; Beratung
+                </h2>
                 <p style={{ color: "#aaa", fontSize: "13px" }}>
                     Stelle eine Anfrage für dein Bauvorhaben.
                 </p>
@@ -583,7 +648,6 @@ export default function ImmobilienPortal() {
                 </form>
             </section>
 
-            {/* Eigene Anfragen */}
             {currentUser && (
                 <section style={styles.card}>
                     <h2>Meine Buchungsanfragen ({myRequests.length})</h2>
@@ -616,7 +680,6 @@ export default function ImmobilienPortal() {
                 </section>
             )}
 
-            {/* Login und Registrierung */}
             {showAuth && (
                 <div
                     style={{
@@ -646,12 +709,14 @@ export default function ImmobilienPortal() {
 
                         <div style={{ display: "flex", gap: "8px" }}>
                             <button
+                                type="button"
                                 style={{ ...styles.button, flex: 1, background: mode === "login" ? "#e62b2b" : "#333" }}
                                 onClick={() => { setMode("login"); setError(""); }}
                             >
                                 Login
                             </button>
                             <button
+                                type="button"
                                 style={{ ...styles.button, flex: 1, background: mode === "register" ? "#e62b2b" : "#333" }}
                                 onClick={() => { setMode("register"); setError(""); }}
                             >
@@ -660,6 +725,7 @@ export default function ImmobilienPortal() {
                         </div>
 
                         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
+                        {success && <p style={{ color: "#4ade80" }}>{success}</p>}
 
                         <form onSubmit={mode === "login" ? login : register}>
                             {mode === "register" && (
@@ -673,7 +739,7 @@ export default function ImmobilienPortal() {
                                 </>
                             )}
 
-                            {field("E-Mail", input(authEmail, setAuthEmail, "email"))}
+                            {field("E-Mail", input(authEmail, setAuthEmail, "email", "", emailInputRef))}
                             {field("Passwort", input(authPassword, setAuthPassword, "password"))}
 
                             <button
@@ -697,6 +763,7 @@ export default function ImmobilienPortal() {
 
                                 {DEMO_USERS.map((user) => (
                                     <button
+                                        type="button"
                                         key={user.id}
                                         onClick={() => loginDemo(user.email)}
                                         style={{
@@ -713,6 +780,7 @@ export default function ImmobilienPortal() {
                         )}
 
                         <button
+                            type="button"
                             onClick={() => setShowAuth(false)}
                             style={{
                                 ...styles.button,
