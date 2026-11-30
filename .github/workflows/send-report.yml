@@ -1,0 +1,65 @@
+name: Generate and Send Report PDF
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_email:
+        description: 'Empfänger E-Mail'
+        required: true
+        type: string
+      target_url:
+        description: 'URL des Reports / der Seite'
+        required: true
+        type: string
+        default: 'https://example.com'
+
+jobs:
+  pdf-and-send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright & Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Render page to PDF
+        run: |
+          node -e '
+            const { chromium } = require("playwright");
+            (async () => {
+              const browser = await chromium.launch();
+              const page = await browser.newPage();
+              await page.goto(process.env.TARGET_URL, { waitUntil: "networkidle" });
+              await page.pdf({ path: "Immobilien-Kurzgutachten.pdf", format: "A4", printBackground: true });
+              await browser.close();
+            })();
+          '
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+
+      - name: Upload PDF as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: immobilien-kurzgutachten-pdf
+          path: Immobilien-Kurzgutachten.pdf
+
+      - name: Send PDF via Email
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: ${{ secrets.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          subject: 'Immobilien-Kurzgutachten PDF'
+          body: 'Anbei das generierte PDF aus der GitHub-Actions-Pipeline.'
+          to: ${{ inputs.recipient_email }}
+          from: ${{ secrets.SMTP_FROM }}
+          attachments: Immobilien-Kurzgutachten.pdf
