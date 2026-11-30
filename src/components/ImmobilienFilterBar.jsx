@@ -6,10 +6,10 @@ import {
     MapPin,
     RotateCcw,
     ShieldCheck,
-    ArrowUpDown
+    ArrowUpDown,
+    Maximize2,
+    Users
 } from "lucide-react";
-import {useScrollIntoView} from "@reactuses/core";
-import * as targetRef from "immer";
 
 const TICINO_LOCATIONS = [
     "Locarno TI",
@@ -32,6 +32,7 @@ export const DEFAULT_FILTERS = {
     minPreis: "",
     maxPreis: "",
     minPersonen: "",
+    minFlaeche: "",
     metallFeature: "alle",
     transaktion: "alle",
     sortierung: "neu"
@@ -44,6 +45,7 @@ export function filterAndSortImmobilien(items = [], filters = DEFAULT_FILTERS) {
     const minPreis = f.minPreis !== "" ? Number(f.minPreis) : null;
     const maxPreis = f.maxPreis !== "" ? Number(f.maxPreis) : null;
     const minPersonen = f.minPersonen !== "" ? Number(f.minPersonen) : null;
+    const minFlaeche = f.minFlaeche !== "" ? Number(f.minFlaeche) : null;
 
     const filtered = items.filter((item) => {
         if (query) {
@@ -65,6 +67,10 @@ export function filterAndSortImmobilien(items = [], filters = DEFAULT_FILTERS) {
 
         if (minPersonen !== null && !Number.isNaN(minPersonen)) {
             if (Number(item.personen || 0) < minPersonen) return false;
+        }
+
+        if (minFlaeche !== null && !Number.isNaN(minFlaeche)) {
+            if (Number(item.flaeche || 0) < minFlaeche) return false;
         }
 
         if (f.metallFeature && f.metallFeature !== "alle") {
@@ -126,6 +132,9 @@ export function ImmobilienFilterBar({
         searchPlaceholder: isIt
             ? "Cerca per località, via o parola chiave..."
             : "Nach Ort, Objekt oder Stichwort suchen...",
+        transactionAll: isIt ? "Tutti" : "Alle",
+        transactionBuy: isIt ? "Acquisto" : "Kauf",
+        transactionRent: isIt ? "Affitto" : "Miete",
         advancedFilters: isIt ? "Filtri avanzati" : "Erweiterte Filter",
         resetAll: isIt ? "Ripristina filtri" : "Filter zurücksetzen",
         resultsFound: isIt ? "immobili trovati" : "Objekte gefunden",
@@ -133,6 +142,8 @@ export function ImmobilienFilterBar({
         allRooms: isIt ? "Tutti i locali" : "Alle Zimmer",
         priceMin: isIt ? "Prezzo da (CHF)" : "Preis ab (CHF)",
         priceMax: isIt ? "Prezzo fino a (CHF)" : "Preis bis (CHF)",
+        areaMin: isIt ? "Superficie min. (m²)" : "Wohnfläche min. (m²)",
+        personsMin: isIt ? "Persone min." : "Personen min.",
         sortNewest: isIt ? "Più recenti" : "Neueste zuerst",
         sortPriceAsc: isIt ? "Prezzo: dal più basso" : "Preis: aufsteigend",
         sortPriceDesc: isIt ? "Prezzo: dal più caro" : "Preis: absteigend",
@@ -141,7 +152,8 @@ export function ImmobilienFilterBar({
         allMetal: isIt ? "Tutte le dotazioni" : "Alle Ausstattungen",
         balconyFeature: isIt ? "Balcone / Terrazza panoramica" : "Balkon / Dachterrasse",
         railingFeature: isIt ? "Parapetti moderni (SIA 358)" : "Moderne Geländer (SIA 358)",
-        gateFeature: isIt ? "Cancello / Griglie di sicurezza" : "Einfahrtstor / Schutzgitter"
+        gateFeature: isIt ? "Cancello / Griglie di sicurezza" : "Einfahrtstor / Schutzgitter",
+        carportFeature: isIt ? "Carport / Pergola / Tettoia" : "Carport / Pergola / Vordach"
     };
 
     const updateFilters = (patch) => {
@@ -185,21 +197,22 @@ export function ImmobilienFilterBar({
         }
     };
 
-    const { scrollIntoView, cancel } = useScrollIntoView(targetRef, {
-        duration: 600,
-        offset: 80,
-        onScrollFinish: () => targetRef.current?.focus(),
-    });
-
     const activeFilterCount = [
         Boolean(safeFilters.ortQuery),
         Boolean(safeFilters.minZimmer),
         Boolean(safeFilters.minPreis),
         Boolean(safeFilters.maxPreis),
         Boolean(safeFilters.minPersonen),
+        Boolean(safeFilters.minFlaeche),
         Boolean(safeFilters.metallFeature && safeFilters.metallFeature !== "alle"),
         Boolean(safeFilters.transaktion && safeFilters.transaktion !== "alle")
     ].filter(Boolean).length;
+
+    const transactionOptions = [
+        { value: "alle", label: t.transactionAll },
+        { value: "kauf", label: t.transactionBuy },
+        { value: "miete", label: t.transactionRent }
+    ];
 
     return (
         <div
@@ -213,7 +226,34 @@ export function ImmobilienFilterBar({
             }}
         >
             <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
-                <div ref={autocompleteRef} style={{ position: "relative", flex: "1 1 320px", minWidth: "260px" }}>
+                {/* Transaktions-Umschalter */}
+                <div style={{ display: "flex", gap: "4px", backgroundColor: "#222", padding: "4px", borderRadius: "8px", border: "1px solid #3a3a3a" }}>
+                    {transactionOptions.map((opt) => {
+                        const active = safeFilters.transaktion === opt.value;
+                        return (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => updateFilters({ transaktion: opt.value })}
+                                style={{
+                                    padding: "7px 12px",
+                                    fontSize: "12px",
+                                    fontWeight: active ? "bold" : "normal",
+                                    borderRadius: "6px",
+                                    border: "none",
+                                    backgroundColor: active ? "#e62b2b" : "transparent",
+                                    color: active ? "#fff" : "#ccc",
+                                    cursor: "pointer"
+                                }}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Ort / Stichwort Suche mit Autocomplete */}
+                <div ref={autocompleteRef} style={{ position: "relative", flex: "1 1 280px", minWidth: "240px" }}>
                     <div
                         style={{
                             display: "flex",
@@ -299,6 +339,7 @@ export function ImmobilienFilterBar({
                     )}
                 </div>
 
+                {/* Zimmer-Auswahl */}
                 <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "12px", color: "#aaa", marginRight: "4px" }}>{t.rooms}:</span>
                     {["", "2.5", "3.5", "4.5", "5.5"].map((z) => {
@@ -325,6 +366,7 @@ export function ImmobilienFilterBar({
                     })}
                 </div>
 
+                {/* Sortierung & Erweiterte Filter */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" }}>
                     <ArrowUpDown size={15} color="#888" />
                     <select
@@ -417,6 +459,36 @@ export function ImmobilienFilterBar({
                         />
                     </div>
                     <div>
+                        <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "6px" }}>
+                            <Maximize2 size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
+                            {t.areaMin}
+                        </label>
+                        <input
+                            type="number"
+                            step="10"
+                            min="0"
+                            placeholder="z.B. 120"
+                            value={safeFilters.minFlaeche}
+                            onChange={(e) => updateFilters({ minFlaeche: e.target.value })}
+                            style={{ width: "100%", backgroundColor: "#222", border: "1px solid #3a3a3a", borderRadius: "6px", padding: "8px 10px", color: "#fff", fontSize: "13px", boxSizing: "border-box" }}
+                        />
+                    </div>
+                    <div>
+                        <label style={{ display: "block", fontSize: "12px", color: "#aaa", marginBottom: "6px" }}>
+                            <Users size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
+                            {t.personsMin}
+                        </label>
+                        <input
+                            type="number"
+                            step="1"
+                            min="1"
+                            placeholder="z.B. 4"
+                            value={safeFilters.minPersonen}
+                            onChange={(e) => updateFilters({ minPersonen: e.target.value })}
+                            style={{ width: "100%", backgroundColor: "#222", border: "1px solid #3a3a3a", borderRadius: "6px", padding: "8px 10px", color: "#fff", fontSize: "13px", boxSizing: "border-box" }}
+                        />
+                    </div>
+                    <div>
                         <label style={{ display: "block", fontSize: "12px", color: "#e62b2b", fontWeight: "bold", marginBottom: "6px" }}>
                             <ShieldCheck size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
                             {t.metalFeature}
@@ -430,6 +502,7 @@ export function ImmobilienFilterBar({
                             <option value="balkon">{t.balconyFeature}</option>
                             <option value="gelaender">{t.railingFeature}</option>
                             <option value="tor">{t.gateFeature}</option>
+                            <option value="carport">{t.carportFeature}</option>
                         </select>
                     </div>
                     <div style={{ display: "flex", alignItems: "flex-end" }}>
