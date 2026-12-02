@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import initSqlJs from "sql.js";
+import { jsPDF } from "jspdf";
 import {
     Bell,
     Building2,
@@ -16,7 +17,7 @@ import {
     Calculator,
     CalendarCheck,
     Trash2,
-    ArrowUpRight
+    ArrowUpRight,Download
 } from "lucide-react";
 
 import Locarno from "../assets/Locarno.jfif";
@@ -546,6 +547,8 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             return;
         }
 
+
+
         const safeImage = item.image
             ? `<img id="expose-img" src="${item.image}" alt="${item.title}" style="width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin-bottom:20px;" />`
             : "";
@@ -993,6 +996,42 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
     const activeReviewInserat = inserate.find((item) => item.id === activeReviewInseratId) || null;
     const activeReviews = activeReviewInseratId ? reviewsByInserat[activeReviewInseratId] || [] : [];
+
+
+    function downloadExposePdf(item = {}) {
+        const safeItem = item && typeof item === "object" ? item : {};
+        const doc = new jsPDF();
+
+        doc.setFontSize(16);
+        doc.text("TITOCCI METALCOSTRUZIONI SAGL - EXPOSE", 14, 20);
+
+        doc.setFontSize(13);
+        doc.text(String(safeItem.title || "Immobilie"), 14, 32);
+
+        doc.setFontSize(11);
+        doc.text(`Ort: ${safeItem.ort || "-"}`, 14, 42);
+        doc.text(`Preis: ${safeItem.preis || "-"}`, 14, 50);
+        doc.text(
+            `Zimmer: ${safeItem.zimmer || "-"} | Flaeche: ${safeItem.flaeche || "-"}`,
+            14,
+            58
+        );
+
+        const metalText = `Metallbau: ${safeItem.metallbauNote || "-"}`;
+        const wrappedMetal = doc.splitTextToSize(metalText, 180);
+        doc.text(wrappedMetal, 14, 70);
+
+        const safeFileSlug = String(safeItem.title || "Objekt")
+            .trim()
+            .replace(/[^a-zA-Z0-9_-]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "Objekt";
+
+        doc.save(`Expose-${safeFileSlug}.pdf`);
+    }
+
+
+
+
 
     return (
         <div
@@ -1550,6 +1589,19 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                     Exposé / PDF
                                                 </button>
 
+
+
+
+                                                <div className="btnDiv">
+                                                    <Download size={14} />
+                                                    <button
+                                                        type="button"
+                                                        id={`downloadBtn-${item.id ?? "objekt"}`}
+                                                        onClick={() => downloadExposePdf(item)}
+                                                    >
+                                                        Download PDF
+                                                    </button>
+                                                </div>
                                                 <button
                                                     type="button"
                                                     onClick={() => handleBookAppointment(item)}
