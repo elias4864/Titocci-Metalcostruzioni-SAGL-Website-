@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import initSqlJs from "sql.js";
 import {
@@ -14,7 +14,9 @@ import {
     Sparkles,
     Scale,
     Calculator,
-    CalendarCheck
+    CalendarCheck,
+    Trash2,
+    ArrowUpRight
 } from "lucide-react";
 
 import Locarno from "../assets/Locarno.jfif";
@@ -363,6 +365,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     const [comparedIds, setComparedIds] = useState([]);
     const [showCompareView, setShowCompareView] = useState(false);
     const [filters, setFilters] = useState(INITIAL_FILTERS);
+    const compareSectionRef = useRef(null);
 
     const [leads, setLeads] = useState(() => {
         try {
@@ -470,6 +473,26 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         const timer = setTimeout(() => setNotification(null), 5000);
         return () => clearTimeout(timer);
     }, [notification]);
+
+    useEffect(() => {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const raw = params.get("compare");
+            if (!raw) return;
+            const requestedIds = raw
+                .split(",")
+                .map((part) => Number(part.trim()))
+                .filter((id) => Number.isFinite(id) && id > 0);
+            const validIds = inserate
+                .filter((item) => requestedIds.includes(item.id))
+                .map((item) => item.id)
+                .slice(0, 3);
+            if (validIds.length > 0) {
+                setComparedIds(validIds);
+                setShowCompareView(true);
+            }
+        } catch {}
+    }, []);
 
     const pushNotification = ({ title, text, meta = "", openPopup = false }) => {
         const nowTime = new Date().toLocaleTimeString("de-CH", {
@@ -640,14 +663,27 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
     const toggleCompare = (id) => {
         setComparedIds((prev) => {
-            if (prev.includes(id)) return prev.filter((i) => i !== id);
+            if (prev.includes(id)) {
+                const next = prev.filter((i) => i !== id);
+                if (next.length === 0) setShowCompareView(false);
+                return next;
+            }
             if (prev.length >= 3) {
-                alert("Sie können maximal 3 Objekte gleichzeitig vergleichen.");
+                pushNotification({
+                    title: "Vergleich voll (max. 3 Objekte)",
+                    text: "Bitte entfernen Sie zuerst ein Objekt aus der Vergleichsleiste."
+                });
                 return prev;
             }
             return [...prev, id];
         });
+    };
+
+    const handleOpenAndScrollToCompare = () => {
         setShowCompareView(true);
+        requestAnimationFrame(() => {
+            compareSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
     };
 
     const handleClearCompare = () => {
@@ -656,7 +692,11 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     };
 
     const handleRemoveCompare = (id) => {
-        setComparedIds((prev) => prev.filter((i) => i !== id));
+        setComparedIds((prev) => {
+            const next = prev.filter((i) => i !== id);
+            if (next.length === 0) setShowCompareView(false);
+            return next;
+        });
     };
 
     const handleUpdateStatus = (id, newStatus) => {
@@ -816,7 +856,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     <div
                         style={{
                             position: "fixed",
-                            bottom: "20px",
+                            bottom: activeMainTab === "kunden" && comparedItems.length > 0 ? "96px" : "20px",
                             right: "20px",
                             zIndex: 1000,
                             backgroundColor: "#1f1414",
@@ -1100,13 +1140,17 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                 )}
                             </div>
 
-                            {showCompareView && comparedItems.length > 0 && (
-                                <KundenObjektVergleich
-                                    items={comparedItems}
-                                    onRemoveItem={handleRemoveCompare}
-                                    onClearAll={handleClearCompare}
-                                />
-                            )}
+                            <div ref={compareSectionRef}>
+                                {showCompareView && comparedItems.length > 0 && (
+                                    <KundenObjektVergleich
+                                        comparedItems={comparedItems}
+                                        onRemove={handleRemoveCompare}
+                                        onClear={handleClearCompare}
+                                        onBookAppointment={handleBookAppointment}
+                                        lang={lang}
+                                    />
+                                )}
+                            </div>
 
                             {/* Objekt-Liste */}
                             {visibleInserate.length === 0 ? (
@@ -1691,6 +1735,153 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             </div>
                         </div>
                     </div>
+                )}
+                {/* Sticky-Vergleichsleiste */}
+                {activeMainTab === "kunden" && comparedItems.length > 0 && (
+                    <aside
+                        aria-label="Sticky Objekt-Vergleichsleiste"
+                        style={{
+                            position: "fixed",
+                            left: "50%",
+                            bottom: "16px",
+                            transform: "translateX(-50%)",
+                            zIndex: 950,
+                            width: "min(1100px, calc(100% - 24px))",
+                            backgroundColor: "rgba(22, 22, 22, 0.96)",
+                            backdropFilter: "blur(10px)",
+                            border: "1px solid #e62b2b",
+                            borderRadius: "12px",
+                            padding: "12px 16px",
+                            boxShadow: "0 14px 36px rgba(0,0,0,0.75)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            flexWrap: "wrap",
+                            gap: "12px"
+                        }}
+                    >
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", flex: "1 1 auto" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginRight: "4px" }}>
+                                <Scale size={16} color="#ff6b6b" />
+                                <strong style={{ fontSize: "13px", color: "#fff" }}>
+                                    Vergleich ({comparedItems.length}/3)
+                                </strong>
+                                {comparedItems.length === 1 && (
+                                    <span style={{ fontSize: "11px", color: "#aaa" }}>
+                                        • Noch 1 Objekt wählen
+                                    </span>
+                                )}
+                            </div>
+
+                            {comparedItems.map((item) => (
+                                <div
+                                    key={item.id}
+                                    style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "8px",
+                                        backgroundColor: "#232323",
+                                        border: "1px solid #383838",
+                                        borderRadius: "8px",
+                                        padding: "4px 8px 4px 5px",
+                                        maxWidth: "240px"
+                                    }}
+                                >
+                                    {item.image && (
+                                        <img
+                                            src={item.image}
+                                            alt={item.title}
+                                            style={{
+                                                width: "28px",
+                                                height: "28px",
+                                                borderRadius: "5px",
+                                                objectFit: "cover",
+                                                flexShrink: 0
+                                            }}
+                                        />
+                                    )}
+                                    <div style={{ minWidth: 0 }}>
+                                        <div
+                                            style={{
+                                                fontSize: "11px",
+                                                fontWeight: "bold",
+                                                color: "#fff",
+                                                whiteSpace: "nowrap",
+                                                overflow: "hidden",
+                                                textOverflow: "ellipsis"
+                                            }}
+                                        >
+                                            {item.title}
+                                        </div>
+                                        <div style={{ fontSize: "10px", color: "#ff8b8b" }}>{item.preis}</div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveCompare(item.id)}
+                                        aria-label={`${item.title} aus Vergleich entfernen`}
+                                        style={{
+                                            background: "none",
+                                            border: "none",
+                                            color: "#aaa",
+                                            cursor: "pointer",
+                                            padding: "2px",
+                                            display: "flex",
+                                            alignItems: "center"
+                                        }}
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                            <button
+                                type="button"
+                                onClick={handleClearCompare}
+                                style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "5px",
+                                    padding: "8px 12px",
+                                    borderRadius: "6px",
+                                    border: "1px solid #3d3d3d",
+                                    backgroundColor: "#222",
+                                    color: "#ccc",
+                                    fontSize: "12px",
+                                    cursor: "pointer"
+                                }}
+                            >
+                                <Trash2 size={13} />
+                                <span>Leeren</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    showCompareView
+                                        ? setShowCompareView(false)
+                                        : handleOpenAndScrollToCompare()
+                                }
+                                style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    padding: "8px 14px",
+                                    borderRadius: "6px",
+                                    border: "none",
+                                    backgroundColor: "#e62b2b",
+                                    color: "#fff",
+                                    fontSize: "12px",
+                                    fontWeight: "bold",
+                                    cursor: "pointer"
+                                }}
+                            >
+                                <span>{showCompareView ? "Vergleich schliessen" : "Jetzt vergleichen"}</span>
+                                <ArrowUpRight size={14} />
+                            </button>
+                        </div>
+                    </aside>
                 )}
             </div>
         </div>
