@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import initSqlJs from "sql.js";
 import { jsPDF } from "jspdf";
+import '../Styles/ImobiliaInserate.css';
 import {
     Bell,
     Building2,
