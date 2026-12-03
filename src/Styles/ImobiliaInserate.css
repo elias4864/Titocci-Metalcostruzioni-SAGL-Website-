@@ -1,11 +1,33 @@
-.btnDiv button {
-    border: 1px solid red;
-}
-
 .btnDiv {
     display: inline-flex;
     align-items: center;
+}
+
+.btnDiv button {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
-    border: 1px solid red;
+    padding: 7px 11px;
     border-radius: 8px;
+    border: 1px solid #2e5c3b;
+    background-color: #162219;
+    color: #dcfce7;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btnDiv button:hover:not(:disabled) {
+    background-color: #1e3324;
+    border-color: #4ade80;
+}
+
+.btnDiv button:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.btnDiv button:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }

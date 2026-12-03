@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import initSqlJs from "sql.js";
 import { jsPDF } from "jspdf";
-import '../Styles/ImobiliaInserate.css';
+import "../Styles/ImobiliaInserate.css";
 import {
     Bell,
     Building2,
@@ -18,7 +18,8 @@ import {
     Calculator,
     CalendarCheck,
     Trash2,
-    ArrowUpRight,Download
+    ArrowUpRight,
+    Download
 } from "lucide-react";
 
 import Locarno from "../assets/Locarno.jfif";
@@ -290,6 +291,7 @@ const buildGoogleMapsLink = (ort) =>
 
 export default function ImmobilienInseratePage({ lang = "de" }) {
     const [reviewRating, setReviewRating] = useState(5);
+    const [downloadingId, setDownloadingId] = useState(null);
 
     const {
         rating: starRating,
@@ -379,12 +381,10 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     const [filters, setFilters] = useState(INITIAL_FILTERS);
     const compareSectionRef = useRef(null);
 
-    // Finanzierungs-Rechner pro Inserat
     const [financeInserat, setFinanceInserat] = useState(null);
     const [eigenmittelProzent, setEigenmittelProzent] = useState(20);
     const [bruttoEinkommen, setBruttoEinkommen] = useState(180000);
 
-    // Metallbau-Offertenrechner pro Inserat
     const [metalCalcInserat, setMetalCalcInserat] = useState(null);
     const [metalService, setMetalService] = useState("Balkongeländer SIA 358");
     const [metalMaterial, setMetalMaterial] = useState("Stahl feuerverzinkt");
@@ -547,8 +547,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             });
             return;
         }
-
-
 
         const safeImage = item.image
             ? `<img id="expose-img" src="${item.image}" alt="${item.title}" style="width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin-bottom:20px;" />`
@@ -940,6 +938,50 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         setOnlyFavorites(false);
     };
 
+    function downloadExposePdf(item = {}) {
+        const safeItem = item && typeof item === "object" ? item : {};
+        const targetId = safeItem.id ?? "objekt";
+        setDownloadingId(targetId);
+
+        try {
+            const doc = new jsPDF();
+            doc.setFontSize(16);
+            doc.text("TITOCCI METALCOSTRUZIONI SAGL - EXPOSE", 14, 20);
+
+            doc.setFontSize(13);
+            doc.text(String(safeItem.title || "Immobilie"), 14, 32);
+
+            doc.setFontSize(11);
+            doc.text(`Ort: ${safeItem.ort || "-"}`, 14, 42);
+            doc.text(`Preis: ${safeItem.preis || "-"}`, 14, 50);
+            doc.text(
+                `Zimmer: ${safeItem.zimmer || "-"} | Flaeche: ${safeItem.flaeche || "-"}`,
+                14,
+                58
+            );
+
+            const metalText = `Metallbau: ${safeItem.metallbauNote || "-"}`;
+            const wrappedMetal = doc.splitTextToSize(metalText, 180);
+            doc.text(wrappedMetal, 14, 70);
+
+            const safeFileSlug =
+                String(safeItem.title || "Objekt")
+                    .trim()
+                    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+                    .replace(/^-+|-+$/g, "") || "Objekt";
+
+            doc.save(`Expose-${safeFileSlug}.pdf`);
+
+            pushNotification({
+                title: "PDF-Exposé heruntergeladen",
+                text: `Expose-${safeFileSlug}.pdf wurde gespeichert.`,
+                meta: safeItem.ort || "Tessin TI"
+            });
+        } finally {
+            setTimeout(() => setDownloadingId(null), 500);
+        }
+    }
+
     const comparedItems = inserate.filter((item) => comparedIds.includes(item.id));
 
     const visibleInserate = inserate
@@ -998,42 +1040,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     const activeReviewInserat = inserate.find((item) => item.id === activeReviewInseratId) || null;
     const activeReviews = activeReviewInseratId ? reviewsByInserat[activeReviewInseratId] || [] : [];
 
-
-    function downloadExposePdf(item = {}) {
-        const safeItem = item && typeof item === "object" ? item : {};
-        const doc = new jsPDF();
-
-        doc.setFontSize(16);
-        doc.text("TITOCCI METALCOSTRUZIONI SAGL - EXPOSE", 14, 20);
-
-        doc.setFontSize(13);
-        doc.text(String(safeItem.title || "Immobilie"), 14, 32);
-
-        doc.setFontSize(11);
-        doc.text(`Ort: ${safeItem.ort || "-"}`, 14, 42);
-        doc.text(`Preis: ${safeItem.preis || "-"}`, 14, 50);
-        doc.text(
-            `Zimmer: ${safeItem.zimmer || "-"} | Flaeche: ${safeItem.flaeche || "-"}`,
-            14,
-            58
-        );
-
-        const metalText = `Metallbau: ${safeItem.metallbauNote || "-"}`;
-        const wrappedMetal = doc.splitTextToSize(metalText, 180);
-        doc.text(wrappedMetal, 14, 70);
-
-        const safeFileSlug = String(safeItem.title || "Objekt")
-            .trim()
-            .replace(/[^a-zA-Z0-9_-]+/g, "-")
-            .replace(/^-+|-+$/g, "") || "Objekt";
-
-        doc.save(`Expose-${safeFileSlug}.pdf`);
-    }
-
-
-
-
-
     return (
         <div
             style={{
@@ -1045,7 +1051,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             }}
         >
             <div style={{ maxWidth: "1180px", margin: "0 auto" }}>
-                {/* Toast Notification */}
                 {notification && (
                     <div
                         style={{
@@ -1078,7 +1083,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 )}
 
-                {/* Header & Navigation */}
                 <div
                     style={{
                         display: "flex",
@@ -1208,7 +1212,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 </div>
 
-                {/* Mock-User Auswahl aus init.db */}
                 <div
                     style={{
                         display: "flex",
@@ -1273,7 +1276,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 </div>
 
-                {/* Hauptinhalt: Kundenansicht vs. Makler-Cockpit */}
                 {activeMainTab === "makler" ? (
                     <MaklerDashboard
                         inserate={inserate}
@@ -1296,7 +1298,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             filteredCount={visibleInserate.length}
                         />
 
-                        {/* Inseratskarten */}
                         <div
                             style={{
                                 display: "grid",
@@ -1312,6 +1313,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                 const isMapOpen = !!openStreetViewIds[item.id];
                                 const mapMode = viewModeById[item.id] || "streetview";
                                 const mapUrls = buildMapEmbedUrls(item.ort);
+                                const buttonKey = item.id ?? "objekt";
 
                                 return (
                                     <article
@@ -1384,7 +1386,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                 </div>
                                             )}
 
-                                            {/* Bewertung & Karte Toggle */}
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", color: "#aaa" }}>
                                                 <button
                                                     type="button"
@@ -1488,7 +1489,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                 </div>
                                             )}
 
-                                            {/* Aktions-Buttons */}
                                             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "auto", paddingTop: "8px" }}>
                                                 <button
                                                     type="button"
@@ -1587,22 +1587,23 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                                     }}
                                                 >
                                                     <ArrowUpRight size={13} color="#60a5fa" />
-                                                    Exposé / PDF
+                                                    Exposé
                                                 </button>
 
-
-
-
                                                 <div className="btnDiv">
-                                                    <Download size={14} />
                                                     <button
                                                         type="button"
-                                                        id={`downloadBtn-${item.id ?? "objekt"}`}
+                                                        id={`downloadBtn-${buttonKey}`}
+                                                        disabled={downloadingId === buttonKey}
                                                         onClick={() => downloadExposePdf(item)}
+                                                        title={`PDF-Exposé für ${item.title || "Immobilie"} herunterladen`}
+                                                        aria-label={`PDF-Exposé für ${item.title || "Immobilie"} herunterladen`}
                                                     >
-                                                        Download PDF
+                                                        <Download size={13} color="#4ade80" />
+                                                        {downloadingId === buttonKey ? "PDF wird erstellt..." : "Download PDF"}
                                                     </button>
                                                 </div>
+
                                                 <button
                                                     type="button"
                                                     onClick={() => handleBookAppointment(item)}
@@ -1631,7 +1632,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             })}
                         </div>
 
-                        {/* Top-Bewertungen Ranking */}
                         {rankedInserate.length > 0 && (
                             <div
                                 style={{
@@ -1665,7 +1665,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             </div>
                         )}
 
-                        {/* Vergleichs-Sektion */}
                         {showCompareView && comparedItems.length > 0 && (
                             <div ref={compareSectionRef} style={{ marginTop: "28px" }}>
                                 <KundenObjektVergleich
@@ -1676,7 +1675,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                             </div>
                         )}
 
-                        {/* Sticky Vergleichsleiste */}
                         {comparedItems.length > 0 && (
                             <div
                                 style={{
@@ -1757,7 +1755,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </>
                 )}
 
-                {/* Benachrichtigungs-Popup */}
                 {isInfoPopupOpen && (
                     <div
                         style={{
@@ -1816,7 +1813,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 )}
 
-                {/* Bewertungs-Popup */}
                 {activeReviewInserat && (
                     <div
                         style={{
@@ -1953,7 +1949,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     </div>
                 )}
 
-                {/* Modal 1: Finanzierungs-Check pro Inserat */}
                 {financeInserat && (() => {
                     const kaufpreis = parseChfPrice(financeInserat.preis);
                     const eigenmittel = kaufpreis * (eigenmittelProzent / 100);
@@ -2055,7 +2050,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                     );
                 })()}
 
-                {/* Modal 2: Metallbau-Offertenrechner pro Objekt */}
                 {metalCalcInserat && (
                     <div
                         style={{
