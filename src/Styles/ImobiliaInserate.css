@@ -53,17 +53,27 @@
     --shadow-md: 0 10px 25px rgba(0, 0, 0, 0.08);
     --shadow-modal: 0 24px 48px rgba(0, 0, 0, 0.22);
 }
-
 .inserate-page {
     max-width: 1320px;
     margin: 0 auto;
     padding: 28px 20px 64px;
     font-family: "Inter", system-ui, -apple-system, sans-serif;
-    color: var(--text-main);
-    background-color: var(--bg-page);
+    color: gold;
+    background-color: red;
     min-height: 100vh;
 }
 
+
+.inserate-page .bookings-toolbar h2,
+.inserate-page .inserat-header h3 {
+    color: var(--text-main);
+}
+
+.inserate-page .inserat-card,
+.inserate-page .bookings-manager-panel,
+.inserate-page .main-tabs-bar {
+    border-color: rgba(255, 215, 0, 0.35);
+}
 /* ---------------- TOAST NOTIFICATION ---------------- */
 .toast-banner {
     position: fixed;
@@ -377,6 +387,8 @@
     vertical-align: top;
     line-height: 1.45;
 }
+
+
 
 .bookings-table tbody tr:hover {
     background: #fafafa;

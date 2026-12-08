@@ -8,7 +8,9 @@ import {
     ShieldCheck,
     ArrowUpDown,
     Maximize2,
-    Users
+    Users,
+    Heart,
+    Sparkles
 } from "lucide-react";
 
 const TICINO_LOCATIONS = [
@@ -115,11 +117,18 @@ export function filterAndSortImmobilien(items = [], filters = DEFAULT_FILTERS) {
 export function ImmobilienFilterBar({
                                         lang = "de",
                                         filters = DEFAULT_FILTERS,
-                                        onChangeFilters = () => {},
+                                        onChangeFilters,
+                                        setFilters,
                                         onReset = () => {},
-                                        totalCount = 0
+                                        totalCount = 0,
+                                        onlyFavorites = false,
+                                        setOnlyFavorites,
+                                        favoritesCount = 0,
+                                        onSimulateIncoming,
+                                        draftCount = 0
                                     }) {
     const safeFilters = { ...DEFAULT_FILTERS, ...(filters || {}) };
+    const applyFilters = onChangeFilters || setFilters || (() => {});
     const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -157,7 +166,7 @@ export function ImmobilienFilterBar({
     };
 
     const updateFilters = (patch) => {
-        onChangeFilters({ ...safeFilters, ...patch });
+        applyFilters({ ...safeFilters, ...patch });
     };
 
     const searchTrimmed = (safeFilters.ortQuery || "").trim().toLowerCase();
@@ -535,21 +544,76 @@ export function ImmobilienFilterBar({
                 <span style={{ fontWeight: "bold", color: "#e62b2b" }}>
                     {totalCount} {t.resultsFound}
                 </span>
-                {activeFilterCount > 0 && (
-                    <button
-                        type="button"
-                        onClick={onReset}
-                        style={{ background: "none", border: "none", color: "#e62b2b", textDecoration: "underline", cursor: "pointer", fontSize: "12px", padding: 0 }}
-                    >
-                        {t.resetAll}
-                    </button>
-                )}
+
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                    {typeof setOnlyFavorites === "function" && (
+                        <button
+                            type="button"
+                            onClick={() => setOnlyFavorites((prev) => !prev)}
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "5px 10px",
+                                borderRadius: "6px",
+                                border: onlyFavorites ? "1px solid #e62b2b" : "1px solid #3a3a3a",
+                                backgroundColor: onlyFavorites ? "#381414" : "#222",
+                                color: onlyFavorites ? "#ff7b7b" : "#ccc",
+                                fontSize: "12px",
+                                cursor: "pointer"
+                            }}
+                        >
+                            <Heart size={13} fill={onlyFavorites ? "currentColor" : "none"} />
+                            <span>
+                                {isIt ? "Solo preferiti" : "Nur Favoriten"} ({favoritesCount})
+                            </span>
+                        </button>
+                    )}
+
+                    {typeof onSimulateIncoming === "function" && (
+                        <button
+                            type="button"
+                            onClick={onSimulateIncoming}
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "5px 10px",
+                                borderRadius: "6px",
+                                border: "1px solid #3a3a3a",
+                                backgroundColor: "#222",
+                                color: "#fbbf24",
+                                fontSize: "12px",
+                                cursor: "pointer"
+                            }}
+                        >
+                            <Sparkles size={13} />
+                            <span>{isIt ? "Simula nuovo annuncio" : "Demo-Inserat laden"}</span>
+                        </button>
+                    )}
+
+                    {draftCount > 0 && (
+                        <span style={{ color: "#94a3b8" }}>
+                            {draftCount} {isIt ? "bozze nel Cockpit" : "Entwürfe im Makler-Cockpit"}
+                        </span>
+                    )}
+
+                    {activeFilterCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={onReset}
+                            style={{ background: "none", border: "none", color: "#e62b2b", textDecoration: "underline", cursor: "pointer", fontSize: "12px", padding: 0 }}
+                        >
+                            {t.resetAll}
+                        </button>
+                    )}
+                </div>
             </div>
         </div>
     );
 }
 
-export default function ImmobilienListe({ immobilien = [], lang = "de" }) {
+export function ImmobilienListe({ immobilien = [], lang = "de" }) {
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
     const visibleImmobilien = useMemo(
@@ -573,3 +637,5 @@ export default function ImmobilienListe({ immobilien = [], lang = "de" }) {
         </>
     );
 }
+
+export default ImmobilienFilterBar;
