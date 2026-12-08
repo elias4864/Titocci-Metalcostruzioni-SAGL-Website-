@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import initSqlJs from "sql.js";
+import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { jsPDF } from "jspdf";
+import { createEvents } from "ics";
+
 import "../Styles/ImobiliaInserate.css";
 import {
     Bell,
@@ -447,19 +450,9 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     const [metalOcrLoading, setMetalOcrLoading] = useState(false);
 
     const [isFocused, setIsFocused] = useState(false);
+    const handleOnFocus = () => setIsFocused(true);
+    const handleBlur = () => setIsFocused(false);
 
-
-
-    const handleOnFocus = () => {
-        setIsFocused(true);
-    };
-
-    const handleBlur = () => {
-        setIsFocused(false);
-    };
-
-
-    // Buchungs-State & Formular-State
     const [bookings, setBookings] = useState(() => {
         try {
             const saved = localStorage.getItem(STORAGE_KEY_BOOKINGS);
@@ -506,18 +499,17 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         ];
     });
 
-    // init.db via sql.js laden (mit Fallback-Schema)
     useEffect(() => {
         let cancelled = false;
 
         async function loadSqlMockUsers() {
             try {
                 const SQL = await initSqlJs({
-                    locateFile: (file) => `/${file}`
+                    locateFile: () => sqlWasmUrl
                 });
 
                 let db;
-                let source = "init.db (public/init.db)";
+                let source = "init.db (Bundled WASM)";
 
                 try {
                     const res = await fetch("/init.db");
@@ -660,12 +652,8 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
     const toggleCompare = (id) => {
         setComparedIds((prev) => {
-            if (prev.includes(id)) {
-                return prev.filter((x) => x !== id);
-            }
-            if (prev.length >= 3) {
-                return [...prev.slice(1), id];
-            }
+            if (prev.includes(id)) return prev.filter((x) => x !== id);
+            if (prev.length >= 3) return [...prev.slice(1), id];
             return [...prev, id];
         });
     };
@@ -690,15 +678,9 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         const shareUrl = `${window.location.origin}${window.location.pathname}?compare=${comparedIds.join(",")}`;
         try {
             await navigator.clipboard.writeText(shareUrl);
-            pushNotification({
-                title: "Vergleichslink kopiert!",
-                text: shareUrl
-            });
+            pushNotification({ title: "Vergleichslink kopiert!", text: shareUrl });
         } catch {
-            pushNotification({
-                title: "Vergleichslink",
-                text: shareUrl
-            });
+            pushNotification({ title: "Vergleichslink", text: shareUrl });
         }
     };
 
@@ -712,6 +694,73 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
 
     const openInGoogleMaps = (ort) => {
         window.open(buildGoogleMapsLink(ort), "_blank", "noopener,noreferrer");
+    };
+
+    const handleAddLead = (leadData) => {
+        const newLead = {
+            id: Date.now(),
+            name: leadData.name || "Interessent",
+            email: leadData.email || "",
+            phone: leadData.phone || "",
+            objektTitle: leadData.objektTitle || "Allgemein",
+            status: leadData.status || "Neu",
+            verantwortlich: leadData.verantwortlich || "Makler Tessin",
+            date: new Date().toLocaleDateString("de-CH"),
+            note: leadData.note || ""
+        };
+        setLeads((prev) => [newLead, ...prev]);
+        pushNotification({
+            title: "Neue Anfrage erfasst",
+            text: `${newLead.name} – ${newLead.objektTitle}`
+        });
+    };
+
+    const handleCreateBookingSubmit = (e) => {
+        e.preventDefault();
+        if (!bookingForm.date) {
+            pushNotification({
+                title: "Datum fehlt",
+                text: "Bitte ein Wunschdatum für den Termin wählen."
+            });
+            return;
+        }
+
+        const newBooking = {
+            id: Date.now(),
+            inseratId: bookingInserat?.id || null,
+            objektTitle: bookingInserat?.title || "Allgemeine Anfrage",
+            ort: bookingInserat?.ort || "Tessin TI",
+            bookingType: bookingForm.bookingType,
+            customerName: bookingForm.customerName.trim() || activeMockUser?.firmaOderName || "Kunde",
+            email: bookingForm.email.trim() || activeMockUser?.email || "",
+            phone: bookingForm.phone.trim() || "",
+            date: bookingForm.date,
+            time: bookingForm.time || "10:00",
+            notes: bookingForm.notes.trim() || "",
+            status: "Ausstehend",
+            createdAt: new Date().toISOString().slice(0, 10)
+        };
+
+        setBookings((prev) => [newBooking, ...prev]);
+
+        if (bookingForm.createLead) {
+            handleAddLead({
+                name: newBooking.customerName,
+                email: newBooking.email,
+                phone: newBooking.phone,
+                objektTitle: `${newBooking.objektTitle} (${newBooking.ort})`,
+                status: "Neu",
+                verantwortlich: "Makler Tessin",
+                note: `${newBooking.bookingType} am ${newBooking.date} um ${newBooking.time}${newBooking.notes ? ` – ${newBooking.notes}` : ""}`
+            });
+        }
+
+        pushNotification({
+            title: "Termin gespeichert",
+            text: `${newBooking.bookingType} am ${newBooking.date} (${newBooking.time}) für ${newBooking.objektTitle}.`
+        });
+
+        setBookingInserat(null);
     };
 
     const openReviewPopup = (id) => {
@@ -751,10 +800,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                         : ins
                 )
             );
-            return {
-                ...prev,
-                [activeReviewInseratId]: nextList
-            };
+            return { ...prev, [activeReviewInseratId]: nextList };
         });
 
         setReviewComment("");
@@ -768,19 +814,14 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         const list = reviewsByInserat[inseratId] || [];
         if (list.length === 0) return { avg: null, count: 0 };
         const sum = list.reduce((acc, r) => acc + Number(r.rating || 0), 0);
-        return {
-            avg: (sum / list.length).toFixed(1),
-            count: list.length
-        };
+        return { avg: (sum / list.length).toFixed(1), count: list.length };
     };
 
     const handleRateInserat = (id, ratingData) => {
         setInserate((prev) =>
             prev.map((item) => {
                 if (item.id !== id) return item;
-                if (!ratingData) {
-                    return { ...item, rating: 3.8, votes: 1 };
-                }
+                if (!ratingData) return { ...item, rating: 3.8, votes: 1 };
                 return {
                     ...item,
                     rating: ratingData.stars,
@@ -809,6 +850,73 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
             </html>
         `);
         win.document.close();
+    };
+
+    const handleDownload = (eventsList = []) => {
+        if (!Array.isArray(eventsList) || eventsList.length === 0) {
+            pushNotification({
+                title: "Kalender-Export",
+                text: "Keine Termine für den .ics-Export vorhanden."
+            });
+            return;
+        }
+
+        createEvents(eventsList, (error, value) => {
+            if (error || !value) {
+                console.error("Fehler beim Erstellen der ICS-Datei:", error);
+                pushNotification({
+                    title: "ICS-Export fehlgeschlagen",
+                    text: "Der Kalender-Eintrag konnte nicht erzeugt werden."
+                });
+                return;
+            }
+
+            const blob = new Blob([value], { type: "text/calendar;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", "kalender-export.ics");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        });
+    };
+
+    const buildIcsEventFromBooking = (booking) => {
+        const [year = 2026, month = 12, day = 14] = String(booking.date || "2026-12-14")
+            .split("-")
+            .map(Number);
+        const [hour = 10, minute = 0] = String(booking.time || "10:00")
+            .split(":")
+            .map(Number);
+
+        return {
+            start: [year, month, day, hour, minute],
+            duration: { hours: 1 },
+            title: `${booking.bookingType || "Termin"} – ${booking.objektTitle || "Immobilie"}`,
+            location: booking.ort || "Tessin, Schweiz",
+            description: [
+                booking.notes ? `Notizen: ${booking.notes}` : "",
+                booking.customerName ? `Kunde: ${booking.customerName}` : "",
+                booking.phone ? `Telefon: ${booking.phone}` : "",
+                booking.email ? `E-Mail: ${booking.email}` : ""
+            ]
+                .filter(Boolean)
+                .join(" | ")
+        };
+    };
+
+    const handleExportBookingIcs = (booking) => {
+        if (!booking) return;
+        handleDownload([buildIcsEventFromBooking(booking)]);
+    };
+
+    const handleExportAllBookingsIcs = (list = bookings) => {
+        const validEvents = (Array.isArray(list) ? list : [])
+            .filter((b) => b && b.date)
+            .map(buildIcsEventFromBooking);
+        handleDownload(validEvents);
     };
 
     const handleDownloadExposePdf = (item) => {
@@ -843,16 +951,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                 doc.text("Finanzierungs-Richtwert (20% Eigenmittel):", 14, 112);
                 doc.setFontSize(10);
                 doc.text(`Eigenmittel: ${formatChf(eigenmittel)} | Hypothek (80%): ${formatChf(hypothek)}`, 14, 119);
-            }
-
-            const docs = Array.isArray(item.documents) ? item.documents : [];
-            if (docs.length > 0) {
-                doc.setFontSize(11);
-                doc.text("Hinterlegte Unterlagen:", 14, 134);
-                doc.setFontSize(9);
-                docs.slice(0, 6).forEach((d, idx) => {
-                    doc.text(`- [${d.category}] ${d.name}`, 14, 141 + idx * 6);
-                });
             }
 
             const safeSlug = String(item.title || "expose")
@@ -924,15 +1022,6 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
         setMetalOcrStatus("");
     };
 
-    const handleSimulateIncomingInserat = () => {
-        const template = DEMO_NEUE_INSERATE[demoIndex % DEMO_NEUE_INSERATE.length];
-        setDemoIndex((prev) => prev + 1);
-        handleCreateInserat({
-            ...template,
-            id: Date.now()
-        });
-    };
-
     const handleUpdateStatus = (id, newStatus) => {
         const target = inserate.find((item) => item.id === id);
         setInserate((prev) =>
@@ -946,1340 +1035,421 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
     };
 
     const handleCreateInserat = (newItem) => {
-        const gallery = Array.isArray(newItem.gallery) && newItem.gallery.length > 0
-            ? newItem.gallery
-            : [newItem.image || Locarno];
+        const gallery =
+            Array.isArray(newItem.gallery) && newItem.gallery.length > 0
+                ? newItem.gallery
+                : [newItem.image || Locarno];
         const created = {
             ...newItem,
             id: newItem.id || Date.now(),
-            image: newItem.image || gallery[0] || Locarno,
+            image: gallery[0],
             gallery,
-            documents: Array.isArray(newItem.documents) ? newItem.documents : [],
-            status: newItem.status || "Aktiv",
-            verantwortlich: newItem.verantwortlich || "Leitung / Admin"
+            documents: Array.isArray(newItem.documents) ? newItem.documents : []
         };
         setInserate((prev) => [created, ...prev]);
         pushNotification({
             title: "Neues Inserat erfasst",
-            text: `${created.title} (${created.ort}) – ${created.preis}`
+            text: `${created.title} (${created.ort})`
         });
     };
 
-    const handleUpdateInserat = (id, patch) => {
-        setInserate((prev) =>
-            prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
-        );
-        pushNotification({
-            title: "Inserat aktualisiert",
-            text: `${patch.title || `Objekt #${id}`} wurde gespeichert.`
-        });
+    const handleSimulateIncomingInserat = () => {
+        const template = DEMO_NEUE_INSERATE[demoIndex % DEMO_NEUE_INSERATE.length];
+        setDemoIndex((prev) => prev + 1);
+        handleCreateInserat({ ...template, id: Date.now() });
     };
 
-    const handleDeleteInserat = (id) => {
-        const target = inserate.find((item) => item.id === id);
-        setInserate((prev) => prev.filter((item) => item.id !== id));
-        setComparedIds((prev) => prev.filter((cId) => cId !== id));
-        setFavoriteIds((prev) => prev.filter((fId) => fId !== id));
-        if (target) {
-            pushNotification({
-                title: "Inserat entfernt",
-                text: `${target.title} wurde gelöscht.`
-            });
+    const visibleInserate = inserate.filter((item) => {
+        if (onlyFavorites && !favoriteIds.includes(item.id)) return false;
+        if (filters.ortQuery && !String(item.ort || "").toLowerCase().includes(filters.ortQuery.toLowerCase())) {
+            return false;
         }
-    };
+        const price = parseChfPrice(item.preis);
+        if (filters.minPreis && price < Number(filters.minPreis)) return false;
+        if (filters.maxPreis && price > Number(filters.maxPreis)) return false;
+        return true;
+    });
 
-    const handleAssignOwner = (id, owner) => {
-        const target = inserate.find((item) => item.id === id);
-        setInserate((prev) =>
-            prev.map((item) => (item.id === id ? { ...item, verantwortlich: owner } : item))
-        );
-        pushNotification({
-            title: "Zuständigkeit aktualisiert",
-            text: `"${target?.title || `Objekt #${id}`}" ist jetzt "${owner}" zugewiesen.`
-        });
-    };
-
-    const handleUpdateLeadStatus = (leadId, newStatus) => {
-        setLeads((prev) =>
-            prev.map((l) => (l.id === leadId ? { ...l, status: newStatus } : l))
-        );
-    };
-
-    const handleAddLead = (newLead) => {
-        const leadWithId = {
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            status: "Neu",
-            verantwortlich: "Leitung / Admin",
-            date: new Date().toLocaleDateString("de-CH"),
-            ...newLead
-        };
-        setLeads((prev) => [leadWithId, ...prev]);
-        pushNotification({
-            title: "Neuer Lead erfasst",
-            text: `${leadWithId.name} (${leadWithId.objektTitle || "Allgemeine Anfrage"})`,
-            meta: leadWithId.email || ""
-        });
-    };
-
-    const handleAssignLeadOwner = (leadId, owner) => {
-        const targetLead = leads.find((l) => l.id === leadId);
-        setLeads((prev) =>
-            prev.map((l) => (l.id === leadId ? { ...l, verantwortlich: owner } : l))
-        );
-        pushNotification({
-            title: "Lead-Zuständigkeit zugewiesen",
-            text: `Lead "${targetLead?.name || `#${leadId}`}" geht an "${owner}".`
-        });
-    };
-
-    const handleImportBackup = (backup) => {
-        if (Array.isArray(backup.inserate) && backup.inserate.length > 0) {
-            setInserate(backup.inserate);
-        }
-        if (Array.isArray(backup.leads)) {
-            setLeads(backup.leads);
-        }
-        pushNotification({
-            title: "Backup wiederhergestellt",
-            text: `${backup.inserate?.length || 0} Inserate und ${backup.leads?.length || 0} Leads geladen.`
-        });
-    };
-
-    // Buchungs-Handler
-    const openBookingModal = (inserat) => {
-        const defaultDate = new Date(Date.now() + 3 * 86400000)
-            .toISOString()
-            .slice(0, 10);
-
-        setBookingInserat(inserat);
-        setBookingForm({
-            bookingType: "Besichtigung",
-            customerName: activeMockUser?.firmaOderName || "",
-            email: activeMockUser?.email || "",
-            phone: "",
-            date: defaultDate,
-            time: "10:00",
-            notes: "",
-            createLead: true
-        });
-    };
-
-    const closeBookingModal = () => setBookingInserat(null);
-
-    const handleCreateBooking = (e) => {
-        e.preventDefault();
-        if (!bookingInserat) return;
-        if (!bookingForm.customerName.trim() || !bookingForm.email.trim() || !bookingForm.date) {
-            pushNotification({
-                title: "Angaben unvollständig",
-                text: "Bitte Name, E-Mail und Wunschdatum ausfüllen."
-            });
-            return;
-        }
-
-        const createdBooking = {
-            id: Date.now(),
-            inseratId: bookingInserat.id,
-            objektTitle: bookingInserat.title,
-            ort: bookingInserat.ort,
-            bookingType: bookingForm.bookingType,
-            customerName: bookingForm.customerName.trim(),
-            email: bookingForm.email.trim(),
-            phone: bookingForm.phone.trim(),
-            date: bookingForm.date,
-            time: bookingForm.time,
-            notes: bookingForm.notes.trim(),
-            status: "Ausstehend",
-            createdAt: new Date().toISOString().slice(0, 10)
-        };
-
-        setBookings((prev) => [createdBooking, ...prev]);
-
-        if (bookingForm.createLead) {
-            handleAddLead({
-                name: createdBooking.customerName,
-                email: createdBooking.email,
-                phone: createdBooking.phone || "-",
-                objektTitle: `${createdBooking.objektTitle} (${createdBooking.ort})`,
-                status: createdBooking.bookingType === "Besichtigung" ? "Besichtigung" : "Neu",
-                verantwortlich: bookingInserat.verantwortlich || "Makler Tessin",
-                note: `Buchung (${createdBooking.bookingType}) am ${createdBooking.date} um ${createdBooking.time} Uhr. ${createdBooking.notes}`.trim()
-            });
-        }
-
-        pushNotification({
-            title: "Buchung erfasst!",
-            text: `${createdBooking.bookingType} für "${createdBooking.objektTitle}" am ${createdBooking.date} (${createdBooking.time})`,
-            meta: createdBooking.customerName
-        });
-
-        setBookingInserat(null);
-    };
-
-    const handleUpdateBookingStatus = (bookingId, newStatus) => {
-        const target = bookings.find((b) => b.id === bookingId);
-        setBookings((prev) =>
-            prev.map((b) => (b.id === bookingId ? { ...b, status: newStatus } : b))
-        );
-        if (target) {
-            pushNotification({
-                title: `Buchung: ${newStatus}`,
-                text: `${target.customerName} – ${target.objektTitle} (${target.date} ${target.time})`,
-                meta: target.bookingType
-            });
-        }
-    };
-
-    const handleDeleteBooking = (bookingId) => {
-        const target = bookings.find((b) => b.id === bookingId);
-        setBookings((prev) => prev.filter((b) => b.id !== bookingId));
-        if (target) {
-            pushNotification({
-                title: "Buchung gelöscht",
-                text: `${target.objektTitle} (${target.date}) wurde entfernt.`
-            });
-        }
-    };
-
-    const visibleInserate = inserate
-        .filter((item) => (activeMainTab === "makler" ? true : item.status === "Aktiv"))
-        .filter((item) => (onlyFavorites ? favoriteIds.includes(item.id) : true))
-        .filter((item) => {
-            if (!filters.ortQuery.trim()) return true;
-            const q = filters.ortQuery.trim().toLowerCase();
-            return (
-                String(item.title || "").toLowerCase().includes(q) ||
-                String(item.ort || "").toLowerCase().includes(q)
-            );
-        })
-        .filter((item) => {
-            const minZ = parseFloat(filters.minZimmer);
-            if (!minZ) return true;
-            const z = parseFloat(String(item.zimmer || "").replace(",", "."));
-            return z >= minZ;
-        })
-        .filter((item) => {
-            const price = parseChfPrice(item.preis);
-            const minP = parseChfPrice(filters.minPreis);
-            const maxP = parseChfPrice(filters.maxPreis);
-            if (minP && price < minP) return false;
-            if (maxP && price > maxP) return false;
-            return true;
-        })
-        .filter((item) => {
-            if (!filters.metallFeature || filters.metallFeature === "alle") return true;
-            return String(item.metallbauNote || "")
-                .toLowerCase()
-                .includes(filters.metallFeature.toLowerCase());
-        })
-        .sort((a, b) => {
-            if (filters.sortierung === "preis_asc") return parseChfPrice(a.preis) - parseChfPrice(b.preis);
-            if (filters.sortierung === "preis_desc") return parseChfPrice(b.preis) - parseChfPrice(a.preis);
-            if (filters.sortierung === "flaeche_desc") return parseAreaSqm(b.flaeche) - parseAreaSqm(a.flaeche);
-            return b.id - a.id;
-        });
-
-    const comparedItems = inserate.filter((item) => comparedIds.includes(item.id));
-    const activeReviewInserat = inserate.find((item) => item.id === activeReviewInseratId);
-    const activeReviewList = activeReviewInseratId
-        ? reviewsByInserat[activeReviewInseratId] || []
-        : [];
-
-    const pendingBookingsCount = bookings.filter((b) => b.status === "Ausstehend").length;
-    const filteredBookings =
-        bookingStatusFilter === "Alle"
-            ? bookings
-            : bookings.filter((b) => b.status === bookingStatusFilter);
-
-    const financePrice = financeInserat ? parseChfPrice(financeInserat.preis) : 0;
-    const eigenmittelBetrag = (financePrice * eigenmittelProzent) / 100;
-    const hypothekBetrag = Math.max(0, financePrice - eigenmittelBetrag);
-    const kalkulatorischeKostenJahr = hypothekBetrag * 0.05 + financePrice * 0.01;
-    const tragbarkeitProzent =
-        bruttoEinkommen > 0 ? (kalkulatorischeKostenJahr / bruttoEinkommen) * 100 : 0;
-
-    const stars = [1, 2, 3, 4, 5];
+    const filteredBookings = bookings.filter((b) =>
+        bookingStatusFilter === "Alle" ? true : b.status === bookingStatusFilter
+    );
 
     return (
-        <div className="immobilien-page inserate-page">
-            {/* Kopfzeile: Titel, DB-Quelle, Mock-User & Cockpit-Tabs */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "20px" }}>
+        <div className="imobilia-page" data-lang={lang}>
+            <header className="imobilia-header">
                 <div>
-                    <h1 style={{ margin: 0, color: "#fff" }}>
-                        {lang === "it" ? "Annunci Immobiliari & Metallbau" : "Immobilien-Inserate & Metallbau"}
-                    </h1>
-                    <p style={{ margin: "4px 0 0", color: "#ccc", fontSize: "13px" }}>
-                        DB-Quelle: {dbSourceLabel}
-                        {activeMockUser ? ` • Aktiv: ${activeMockUser.firmaOderName}` : ""}
-                    </p>
+                    <h1>Titocci Immobilien & Metalcostruzioni SAGL</h1>
+                    <small>{dbSourceLabel}</small>
                 </div>
-
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                    {mockUsers.map((u) => (
-                        <button
-                            key={u.id}
-                            type="button"
-                            onClick={() => handleSelectMockUser(u)}
-                            style={{
-                                padding: "6px 10px",
-                                borderRadius: "6px",
-                                border: activeMockUser?.id === u.id ? "1px solid #e62b2b" : "1px solid #333",
-                                backgroundColor: activeMockUser?.id === u.id ? "#381414" : "#222",
-                                color: activeMockUser?.id === u.id ? "#ff7b7b" : "#ccc",
-                                fontSize: "12px",
-                                cursor: "pointer"
-                            }}
-                        >
-                            {u.firmaOderName}
-                        </button>
-                    ))}
-
-                    <button
-                        type="button"
-                        onClick={() => setActiveMainTab("buchungen")}
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "5px",
-                            padding: "6px 12px",
-                            borderRadius: "6px",
-                            border: activeMainTab === "buchungen" ? "1px solid #e62b2b" : "1px solid #444",
-                            backgroundColor: activeMainTab === "buchungen" ? "#381414" : "#262626",
-                            color: "#fff",
-                            fontSize: "12px",
-                            fontWeight: "bold",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <CalendarCheck size={14} />
-                        Buchungen ({bookings.length})
-                        {pendingBookingsCount > 0 && (
-                            <span style={{ color: "#fbbf24" }}>• {pendingBookingsCount} offen</span>
-                        )}
+                <div className="imobilia-header-actions">
+                    <button type="button" onClick={() => setActiveMainTab("kunden")}>
+                        Inserate ({visibleInserate.length})
                     </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setActiveMainTab(activeMainTab === "makler" ? "kunden" : "makler")}
-                        style={{
-                            padding: "6px 12px",
-                            borderRadius: "6px",
-                            border: "1px solid #444",
-                            backgroundColor: "#262626",
-                            color: "#fff",
-                            fontSize: "12px",
-                            fontWeight: "bold",
-                            cursor: "pointer"
-                        }}
-                    >
-                        {activeMainTab === "makler" ? "Zur Kundenansicht" : "Zum Makler-Cockpit"}
+                    <button type="button" onClick={() => setActiveMainTab("buchungen")}>
+                        <CalendarCheck size={16} /> Termine ({bookings.length})
                     </button>
-
-                    <button
-                        type="button"
-                        onClick={openInfoPopup}
-                        aria-label="Meldungen öffnen"
-                        style={{
-                            position: "relative",
-                            padding: "6px 10px",
-                            borderRadius: "6px",
-                            border: "1px solid #333",
-                            backgroundColor: "#222",
-                            color: "#fff",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <Bell size={16} />
-                        {unreadCount > 0 && (
-                            <span style={{ marginLeft: "4px", fontSize: "11px", color: "#fbbf24" }}>
-                                ({unreadCount})
-                            </span>
-                        )}
+                    <button type="button" onClick={() => setActiveMainTab("makler")}>
+                        Makler ({draftCount} Entwürfe)
+                    </button>
+                    <button type="button" onClick={openInfoPopup} aria-label="Benachrichtigungen">
+                        <Bell size={16} /> {unreadCount > 0 ? `(${unreadCount})` : ""}
                     </button>
                 </div>
-            </div>
+            </header>
 
             {notification && (
-                <div
-                    role="status"
-                    style={{
-                        backgroundColor: "#202020",
-                        border: "1px solid #e62b2b",
-                        borderRadius: "8px",
-                        padding: "10px 14px",
-                        marginBottom: "16px",
-                        color: "#fff",
-                        fontSize: "13px",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center"
-                    }}
-                >
-                    <div>
-                        <strong>{notification.title}:</strong> {notification.text}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setNotification(null)}
-                        aria-label="Schliessen"
-                        style={{ background: "none", border: "none", color: "#aaa", cursor: "pointer" }}
-                    >
-                        <X size={15} />
-                    </button>
+                <div className="imobilia-toast">
+                    <strong>{notification.title}</strong> — {notification.text}
                 </div>
             )}
 
-            {activeMainTab === "makler" ? (
-                <MaklerDashboard
-                    inserate={inserate}
-                    onUpdateStatus={handleUpdateStatus}
-                    onCreateInserat={handleCreateInserat}
-                    onUpdateInserat={handleUpdateInserat}
-                    onDeleteInserat={handleDeleteInserat}
-                    onRateInserat={handleRateInserat}
-                    onAssignOwner={handleAssignOwner}
-                    leads={leads}
-                    onUpdateLeadStatus={handleUpdateLeadStatus}
-                    onAddLead={handleAddLead}
-                    onAssignLeadOwner={handleAssignLeadOwner}
-                    onImportBackup={handleImportBackup}
-                    lang={lang}
-                />
-            ) : activeMainTab === "buchungen" ? (
-                <section className="bookings-manager-panel">
-                    <div className="bookings-toolbar">
-                        <div>
-                            <h2>Buchungsverwaltung</h2>
-                            <p>
-                                Termine bestätigen, stornieren oder entfernen ({filteredBookings.length} Einträge)
-                            </p>
-                        </div>
-
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                            <div className="filter-pills">
-                                {["Alle", "Ausstehend", "Bestätigt", "Storniert"].map((statusOption) => (
-                                    <button
-                                        key={statusOption}
-                                        type="button"
-                                        className={
-                                            bookingStatusFilter === statusOption
-                                                ? "filter-pill active"
-                                                : "filter-pill"
-                                        }
-                                        onClick={() => setBookingStatusFilter(statusOption)}
-                                    >
-                                        {statusOption}
-                                    </button>
-                                ))}
-                            </div>
-                            <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => setActiveMainTab("kunden")}
-                            >
-                                Zur Kundenansicht
-                            </button>
-                        </div>
-                    </div>
-
-                    {filteredBookings.length === 0 ? (
-                        <div className="empty-state">
-                            Keine Buchungen für den Filter „{bookingStatusFilter}“ vorhanden.
-                        </div>
-                    ) : (
-                        <div className="bookings-table-wrap">
-                            <table className="bookings-table">
-                                <thead>
-                                <tr>
-                                    <th>Datum &amp; Zeit</th>
-                                    <th>Objekt</th>
-                                    <th>Art</th>
-                                    <th>Kunde / Kontakt</th>
-                                    <th>Status</th>
-                                    <th>Aktionen</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {filteredBookings.map((b) => (
-                                    <tr key={b.id}>
-                                        <td>
-                                            <strong>{b.date}</strong>
-                                            <div>
-                                                <Clock size={13} /> {b.time} Uhr
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <strong>{b.objektTitle}</strong>
-                                            <div>{b.ort}</div>
-                                            {b.notes && <small className="booking-note">{b.notes}</small>}
-                                        </td>
-                                        <td>{b.bookingType}</td>
-                                        <td>
-                                            <strong>{b.customerName}</strong>
-                                            <div>{b.email}</div>
-                                            {b.phone && <div>{b.phone}</div>}
-                                        </td>
-                                        <td>
-                                            <span className={`status-badge status-${b.status.toLowerCase()}`}>
-                                                {b.status}
-                                            </span>
-                                        </td>
-                                        <td className="booking-actions-cell">
-                                            {b.status !== "Bestätigt" && (
-                                                <button
-                                                    type="button"
-                                                    className="btn-confirm"
-                                                    onClick={() =>
-                                                        handleUpdateBookingStatus(b.id, "Bestätigt")
-                                                    }
-                                                >
-                                                    <CheckCircle2 size={15} /> Bestätigen
-                                                </button>
-                                            )}
-                                            {b.status !== "Storniert" && (
-                                                <button
-                                                    type="button"
-                                                    className="btn-cancel"
-                                                    onClick={() =>
-                                                        handleUpdateBookingStatus(b.id, "Storniert")
-                                                    }
-                                                >
-                                                    <XCircle size={15} /> Stornieren
-                                                </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                className="btn-delete"
-                                                onClick={() => handleDeleteBooking(b.id)}
-                                                aria-label="Buchung löschen"
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </section>
-            ) : (
-                <>
+            {activeMainTab === "kunden" && (
+                <section>
                     <ImmobilienFilterBar2
-                        lang={lang}
                         filters={filters}
-                        setFilters={setFilters}
-                        onReset={() => setFilters(INITIAL_FILTERS)}
-                        totalCount={visibleInserate.length}
+                        onChange={setFilters}
                         onlyFavorites={onlyFavorites}
-                        setOnlyFavorites={setOnlyFavorites}
-                        favoritesCount={favoriteIds.length}
+                        onToggleFavorites={() => setOnlyFavorites((v) => !v)}
                         onSimulateIncoming={handleSimulateIncomingInserat}
-                        draftCount={draftCount}
+                        mockUsers={mockUsers}
+                        activeMockUser={activeMockUser}
+                        onSelectMockUser={handleSelectMockUser}
                     />
 
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-                            gap: "18px",
-                            marginTop: "20px"
-                        }}
-                    >
+                    <div className="inserate-grid">
                         {visibleInserate.map((item) => {
                             const isFav = favoriteIds.includes(item.id);
                             const isCompared = comparedIds.includes(item.id);
                             const ratingInfo = getRatingSummary(item.id);
                             const mapUrls = buildMapEmbedUrls(item.ort);
-                            const mapMode = viewModeById[item.id] || "street";
-                            const isMapOpen = Boolean(openStreetViewIds[item.id]);
-                            const gallery = Array.isArray(item.gallery) && item.gallery.length > 0
-                                ? item.gallery
-                                : item.image
-                                    ? [item.image]
-                                    : [];
-                            const activeImgIdx = activeGalleryIdxById[item.id] || 0;
-                            const activeImage = gallery[activeImgIdx] || item.image;
-                            const itemDocs = Array.isArray(item.documents) ? item.documents : [];
-                            const itemBookingsCount = bookings.filter(
-                                (b) => b.inseratId === item.id && b.status !== "Storniert"
-                            ).length;
+                            const showMap = Boolean(openStreetViewIds[item.id]);
+                            const mode = viewModeById[item.id] || "place";
 
                             return (
-                                <div
-                                    key={item.id}
-                                    style={{
-                                        backgroundColor: "#181818",
-                                        border: "1px solid #2c2c2c",
-                                        borderRadius: "12px",
-                                        overflow: "hidden",
-                                        color: "#fff"
-                                    }}
-                                >
-                                    {activeImage && (
-                                        <img
-                                            src={activeImage}
-                                            alt={item.title}
-                                            style={{ width: "100%", height: "180px", objectFit: "cover" }}
-                                        />
-                                    )}
+                                <article key={item.id} className="inserat-card">
+                                    <img src={item.image} alt={item.title} />
+                                    <h3>{item.title}</h3>
+                                    <p>
+                                        <MapPin size={14} /> {item.ort} • <strong>{item.preis}</strong>
+                                    </p>
+                                    <p>{item.zimmer} • {item.flaeche} • {item.personen}</p>
+                                    <p className="metallbau-note">{item.metallbauNote}</p>
 
-                                    <div style={{ padding: "14px" }}>
-                                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: "8px" }}>
-                                            <h3 style={{ margin: 0, fontSize: "1.05rem" }}>{item.title}</h3>
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleFavorite(item)}
-                                                aria-label={isFav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}
-                                                style={{ background: "none", border: "none", color: isFav ? "#e62b2b" : "#888", cursor: "pointer" }}
-                                            >
-                                                <Heart size={18} fill={isFav ? "currentColor" : "none"} />
-                                            </button>
-                                        </div>
-
-                                        <div style={{ fontSize: "12px", color: "#aaa", marginTop: "4px" }}>
-                                            <MapPin size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
-                                            {item.ort} • {item.zimmer} • {item.flaeche}
-                                        </div>
-
-                                        <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#e62b2b", marginTop: "8px" }}>
-                                            {item.preis}
-                                        </div>
-
-                                        {item.metallbauNote && (
-                                            <div style={{ fontSize: "12px", color: "#cbd5e1", marginTop: "6px" }}>
-                                                {item.metallbauNote}
-                                            </div>
-                                        )}
-
-                                        <div style={{ fontSize: "12px", color: "#fbbf24", marginTop: "6px" }}>
-                                            {ratingInfo.avg ? `★ ${ratingInfo.avg} (${ratingInfo.count})` : "Noch keine Bewertungen"}
-                                        </div>
-
-                                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "12px" }}>
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleCompare(item.id)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: isCompared ? "1px solid #fbbf24" : "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: isCompared ? "#fbbf24" : "#ddd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <Scale size={12} style={{ display: "inline", marginRight: "4px" }} />
-                                                {isCompared ? "Im Vergleich" : "Vergleichen"}
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => setFinanceInserat(item)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: "#ddd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <Calculator size={12} style={{ display: "inline", marginRight: "4px" }} />
-                                                Hypothek
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => setMetalCalcInserat(item)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: "#ddd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                Metallbau
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => openReviewPopup(item.id)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: "#ddd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <MessageSquarePlus size={12} style={{ display: "inline", marginRight: "4px" }} />
-                                                Bewerten
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => openExposePrintWindow(item)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: "#ddd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                Exposé
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDownloadExposePdf(item)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#222",
-                                                    color: "#93c5fd",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <FileDown size={12} style={{ display: "inline", marginRight: "4px" }} />
-                                                PDF-Exposé
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => openBookingModal(item)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #e62b2b",
-                                                    backgroundColor: "#381414",
-                                                    color: "#ff8b8b",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <Calendar size={12} style={{ display: "inline", marginRight: "4px"}} />
-                                                Termin buchen{itemBookingsCount > 0 ? ` (${itemBookingsCount})` : ""}
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleStreetView(item.id)}
-                                                style={{
-                                                    padding: "5px 9px",
-                                                    borderRadius: "6px",
-                                                    border: "1px solid #383838",
-                                                    backgroundColor: "#dc940c",
-                                                    color: "#ec9d0a",
-                                                    fontSize: "12px",
-                                                    cursor: "pointer"
-                                                }}
-                                            >
-                                                <Compass size={12} style={{ display: "inline", marginRight: "4px" }} />
-                                                Karte
-                                            </button>
-                                        </div>
-
-                                        {gallery.length > 1 && (
-                                            <div style={{ display: "flex", gap: "6px", marginTop: "10px", flexWrap: "wrap" }}>
-                                                {gallery.map((gSrc, idx) => (
-                                                    <button
-                                                        key={idx}
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setActiveGalleryIdxById((prev) => ({ ...prev, [item.id]: idx }))
-                                                        }
-                                                        style={{
-                                                            padding: 0,
-                                                            border: idx === activeImgIdx ? "2px solid #e62b2b" : "1px solid #333",
-                                                            borderRadius: "4px",
-                                                            overflow: "hidden",
-                                                            cursor: "pointer",
-                                                            background: "none"
-                                                        }}
-                                                    >
-                                                        <img
-                                                            src={gSrc}
-                                                            alt={`${item.title} ${idx + 1}`}
-                                                            style={{ width: "42px", height: "28px", objectFit: "cover", display: "block" }}
-                                                        />
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {itemDocs.length > 0 && (
-                                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "10px" }}>
-                                                {itemDocs.map((doc) => (
-                                                    <a
-                                                        key={doc.id}
-                                                        href={doc.dataUrl}
-                                                        download={doc.name}
-                                                        style={{
-                                                            display: "inline-flex",
-                                                            alignItems: "center",
-                                                            gap: "4px",
-                                                            padding: "3px 8px",
-                                                            borderRadius: "999px",
-                                                            backgroundColor: "#222",
-                                                            border: "1px solid #383838",
-                                                            color: "#93c5fd",
-                                                            fontSize: "11px",
-                                                            textDecoration: "none"
-                                                        }}
-                                                    >
-                                                        <FileText size={11} />
-                                                        {doc.category}: {doc.name}
-                                                    </a>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {isMapOpen && (
-                                            <div style={{ marginTop: "10px" }}>
-                                                <div style={{ display: "flex", gap: "6px", marginBottom: "6px" }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setMapMode(item.id, "street")}
-                                                        style={{ fontSize: "11px", padding: "3px 7px", cursor: "pointer" }}
-                                                    >
-                                                        Satellit / Street
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setMapMode(item.id, "place")}
-                                                        style={{ fontSize: "11px", padding: "3px 7px", cursor: "pointer" }}
-                                                    >
-                                                        Karte
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openInGoogleMaps(item.ort)}
-                                                        style={{ fontSize: "11px", padding: "3px 7px", cursor: "pointer" }}
-                                                    >
-                                                        Maps <ArrowUpRight size={11} style={{ display: "inline" }} />
-                                                    </button>
-                                                </div>
-                                                <iframe
-                                                    title={`Karte ${item.title}`}
-                                                    src={mapMode === "street" ? mapUrls.streetViewSrc : mapUrls.placeSrc}
-                                                    width="100%"
-                                                    height="180"
-                                                    style={{ border: 0, borderRadius: "8px" }}
-                                                    loading="lazy"
-                                                />
-                                            </div>
-                                        )}
+                                    <div className="card-actions">
+                                        <button type="button" onClick={() => toggleFavorite(item)}>
+                                            <Heart size={15} fill={isFav ? "currentColor" : "none"} />
+                                            {isFav ? "Favorit" : "Merken"}
+                                        </button>
+                                        <button type="button" onClick={() => toggleCompare(item.id)}>
+                                            <Scale size={15} /> {isCompared ? "Im Vergleich" : "Vergleichen"}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setBookingInserat(item);
+                                                setBookingForm((prev) => ({
+                                                    ...prev,
+                                                    customerName: activeMockUser?.firmaOderName || "",
+                                                    email: activeMockUser?.email || ""
+                                                }));
+                                            }}
+                                        >
+                                            <Calendar size={15} /> Termin
+                                        </button>
+                                        <button type="button" onClick={() => handleDownloadExposePdf(item)}>
+                                            <FileDown size={15} /> PDF
+                                        </button>
+                                        <button type="button" onClick={() => openReviewPopup(item.id)}>
+                                            <Star size={15} />{" "}
+                                            {ratingInfo.avg ? `${ratingInfo.avg} (${ratingInfo.count})` : "Bewerten"}
+                                        </button>
+                                        <button type="button" onClick={() => toggleStreetView(item.id)}>
+                                            <Compass size={15} /> Karte
+                                        </button>
+                                        <button type="button" onClick={() => openInGoogleMaps(item.ort)}>
+                                            <ArrowUpRight size={15} /> Maps
+                                        </button>
                                     </div>
-                                </div>
+
+                                    {showMap && (
+                                        <div className="map-panel">
+                                            <div>
+                                                <button type="button" onClick={() => setMapMode(item.id, "place")}>
+                                                    Karte
+                                                </button>
+                                                <button type="button" onClick={() => setMapMode(item.id, "satellite")}>
+                                                    Satellit
+                                                </button>
+                                            </div>
+                                            <iframe
+                                                title={`Karte ${item.title}`}
+                                                src={mode === "satellite" ? mapUrls.streetViewSrc : mapUrls.placeSrc}
+                                                width="100%"
+                                                height="220"
+                                                loading="lazy"
+                                                referrerPolicy="no-referrer-when-downgrade"
+                                            />
+                                        </div>
+                                    )}
+                                </article>
                             );
                         })}
                     </div>
 
-                    {/* Objekt-Vergleich */}
-                    {comparedIds.length > 0 && showCompareView && (
-                        <div ref={compareSectionRef} style={{ marginTop: "24px" }}>
+                    {comparedIds.length > 0 && (
+                        <div ref={compareSectionRef}>
                             <KundenObjektVergleich
-                                comparedItems={comparedItems}
-                                items={comparedItems}
+                                items={inserate.filter((i) => comparedIds.includes(i.id))}
+                                showCompareView={showCompareView}
+                                onOpenCompare={handleOpenAndScrollToCompare}
                                 onRemove={handleRemoveCompare}
                                 onClear={handleClearCompare}
-                                onBookAppointment={openBookingModal}
-                                lang={lang}
+                                onCopyLink={handleCopyCompareLink}
+                                parsePrice={parseChfPrice}
+                                parseArea={parseAreaSqm}
+                                formatPrice={formatChf}
                             />
                         </div>
                     )}
-
-                    {/* Sticky Objekt-Vergleichsleiste */}
-                    {comparedIds.length > 0 && (
-                        <div
-                            aria-label="Sticky Objekt-Vergleichsleiste"
-                            style={{
-                                position: "sticky",
-                                bottom: "16px",
-                                zIndex: 40,
-                                marginTop: "24px",
-                                padding: "14px",
-                                backgroundColor: "#1b1b1b",
-                                border: "1px solid #333",
-                                borderRadius: "10px",
-                                color: "#fff",
-                                boxShadow: "0 12px 30px rgba(0,0,0,0.45)"
-                            }}
-                        >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                                <strong>Vergleich ({comparedIds.length}/3)</strong>
-                                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                                    <button
-                                        type="button"
-                                        onClick={handleOpenAndScrollToCompare}
-                                        style={{ padding: "6px 12px", borderRadius: "6px", border: "none", backgroundColor: "#e62b2b", color: "#fff", fontWeight: "bold", cursor: "pointer" }}
-                                    >
-                                        Jetzt vergleichen
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleCopyCompareLink}
-                                        style={{ padding: "6px 12px", borderRadius: "6px", border: "1px solid #444", backgroundColor: "#262626", color: "#fff", cursor: "pointer" }}
-                                    >
-                                        Vergleichslink kopieren
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleClearCompare}
-                                        style={{ padding: "6px 12px", borderRadius: "6px", border: "1px solid #444", backgroundColor: "#262626", color: "#ccc", cursor: "pointer" }}
-                                    >
-                                        Leeren
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </>
+                </section>
             )}
 
-            {/* Bewertungs-Modal */}
-            {activeReviewInserat && (
-                <div
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.7)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        zIndex: 999
-                    }}
-                >
-                    <div style={{ backgroundColor: "#1a1a1a", padding: "20px", borderRadius: "10px", width: "100%", maxWidth: "460px", color: "#fff" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h3 style={{ margin: 0 }}>{activeReviewInserat.title}</h3>
-                            <button type="button" onClick={closeReviewPopup} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer" }}>
+            {activeMainTab === "buchungen" && (
+                <section className="buchungen-section">
+                    <div className="buchungen-toolbar">
+                        <h2>Termine & Besichtigungen</h2>
+                        <button
+                            type="button"
+                            onClick={() => handleExportAllBookingsIcs(filteredBookings)}
+                        >
+                            <CalendarCheck size={16} /> Alle Termine (.ics)
+                        </button>
+                    </div>
+
+                    <div className="status-filters">
+                        {["Alle", "Ausstehend", "Bestätigt"].map((st) => (
+                            <button
+                                key={st}
+                                type="button"
+                                onClick={() => setBookingStatusFilter(st)}
+                            >
+                                {st}
+                            </button>
+                        ))}
+                    </div>
+
+                    <ul className="bookings-list">
+                        {filteredBookings.map((b) => (
+                            <li key={b.id} className="booking-item">
+                                <div>
+                                    <strong>{b.bookingType}</strong> – {b.objektTitle} ({b.ort})
+                                    <div>
+                                        <Calendar size={14} /> {b.date} <Clock size={14} /> {b.time} • {b.customerName}
+                                    </div>
+                                    {b.notes && <p>{b.notes}</p>}
+                                </div>
+                                <div>
+                                    <span>{b.status}</span>
+                                    <button type="button" onClick={() => handleExportBookingIcs(b)}>
+                                        <FileText size={15} /> .ics
+                                    </button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {activeMainTab === "makler" && (
+                <MaklerDashboard
+                    inserate={inserate}
+                    leads={leads}
+                    bookings={bookings}
+                    onUpdateStatus={handleUpdateStatus}
+                    onCreateInserat={handleCreateInserat}
+                    onAddLead={handleAddLead}
+                />
+            )}
+
+            {bookingInserat && (
+                <div className="modal-backdrop">
+                    <form className="modal-card" onSubmit={handleCreateBookingSubmit}>
+                        <div className="modal-header">
+                            <h3>Termin anfragen – {bookingInserat.title}</h3>
+                            <button type="button" onClick={() => setBookingInserat(null)}>
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleAddReview} style={{ marginTop: "12px", display: "grid", gap: "10px" }}>
-                            <div>
-                                {stars.map((s) => (
-                                    <button
-                                        key={s}
-                                        type="button"
-                                        onClick={() => handleSelectRating(s)}
-                                        style={{ background: "none", border: "none", color: reviewRating >= s ? "#fbbf24" : "#555", cursor: "pointer" }}
-                                    >
-                                        <Star size={18} fill="currentColor" />
-                                    </button>
-                                ))}
-                            </div>
+                        <label>
+                            Terminart
+                            <select
+                                value={bookingForm.bookingType}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, bookingType: e.target.value }))
+                                }
+                            >
+                                <option value="Besichtigung">Besichtigung</option>
+                                <option value="Metallbau-Termin">Metallbau-Termin</option>
+                                <option value="Beratung">Beratung</option>
+                            </select>
+                        </label>
+
+                        <label>
+                            Name / Firma
+                            <input
+                                type="text"
+                                required
+                                value={bookingForm.customerName}
+                                onFocus={handleOnFocus}
+                                onBlur={handleBlur}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, customerName: e.target.value }))
+                                }
+                            />
+                        </label>
+
+                        <label>
+                            E-Mail
+                            <input
+                                type="email"
+                                required
+                                value={bookingForm.email}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, email: e.target.value }))
+                                }
+                            />
+                        </label>
+
+                        <label>
+                            Datum
+                            <input
+                                type="date"
+                                required
+                                value={bookingForm.date}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, date: e.target.value }))
+                                }
+                            />
+                        </label>
+
+                        <label>
+                            Uhrzeit
+                            <input
+                                type="time"
+                                value={bookingForm.time}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, time: e.target.value }))
+                                }
+                            />
+                        </label>
+
+                        <label>
+                            Notizen
+                            <textarea
+                                value={bookingForm.notes}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, notes: e.target.value }))
+                                }
+                            />
+                        </label>
+
+                        <label className="checkbox-row">
+                            <input
+                                type="checkbox"
+                                checked={bookingForm.createLead}
+                                onChange={(e) =>
+                                    setBookingForm((prev) => ({ ...prev, createLead: e.target.checked }))
+                                }
+                            />
+                            Als Lead im Makler-Dashboard erfassen
+                        </label>
+
+                        <div className="modal-actions">
+                            <button type="submit">
+                                <Sparkles size={15} /> Termin speichern
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    handleExportBookingIcs({
+                                        ...bookingForm,
+                                        objektTitle: bookingInserat.title,
+                                        ort: bookingInserat.ort
+                                    })
+                                }
+                            >
+                                <Calendar size={15} /> Als .ics laden
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {activeReviewInseratId && (
+                <div className="modal-backdrop">
+                    <form className="modal-card" onSubmit={handleAddReview}>
+                        <div className="modal-header">
+                            <h3>Bewertung abgeben</h3>
+                            <button type="button" onClick={closeReviewPopup}>
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <label>
+                            Name
                             <input
                                 type="text"
                                 value={reviewAuthor}
                                 onChange={(e) => setReviewAuthor(e.target.value)}
-                                placeholder="Ihr Name"
-                                style={{ padding: "8px", borderRadius: "6px", border: "1px solid #333", backgroundColor: "#262626", color: "#fff" }}
                             />
+                        </label>
+
+                        <label>
+                            Bewertung (1–5)
+                            <select
+                                value={reviewRating}
+                                onChange={(e) => handleSelectRating(Number(e.target.value))}
+                            >
+                                {[5, 4, 3, 2, 1].map((n) => (
+                                    <option key={n} value={n}>
+                                        {n} {n === 1 ? "Stern" : "Sterne"}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label>
+                            Kommentar
                             <textarea
+                                required
                                 value={reviewComment}
                                 onChange={(e) => setReviewComment(e.target.value)}
-                                placeholder="Kommentar zum Objekt..."
-                                rows={3}
-                                style={{ padding: "8px", borderRadius: "6px", border: "1px solid #333", backgroundColor: "#262626", color: "#fff" }}
                             />
-                            <button type="submit" style={{ padding: "8px 14px", borderRadius: "6px", border: "none", backgroundColor: "#e62b2b", color: "#fff", fontWeight: "bold", cursor: "pointer" }}>
-                                Bewertung speichern
-                            </button>
-                        </form>
+                        </label>
 
-                        <div style={{ marginTop: "14px", maxHeight: "160px", overflowY: "auto" }}>
-                            {activeReviewList.map((r) => (
-                                <div key={r.id} style={{ borderTop: "1px solid #2c2c2c", paddingTop: "8px", marginTop: "8px", fontSize: "12px" }}>
-                                    <strong>{r.author}</strong> • ★ {r.rating}/5 ({r.createdAt})
-                                    <div>{r.comment}</div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                        <button type="submit">Bewertung speichern</button>
+                    </form>
                 </div>
             )}
 
-            {/* Hypotheken-Rechner Modal */}
-            {financeInserat && (
-                <div
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.7)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        zIndex: 999
-                    }}
-                >
-                    <div style={{ backgroundColor: "#1a1a1a", padding: "20px", borderRadius: "10px", width: "100%", maxWidth: "440px", color: "#fff" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h3 style={{ margin: 0 }}>Tragbarkeit – {financeInserat.title}</h3>
-                            <button type="button" onClick={() => setFinanceInserat(null)} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer" }}>
-                                <X size={18} />
-                            </button>
-                        </div>
-
-                        <div style={{ marginTop: "12px", fontSize: "13px", display: "grid", gap: "8px" }}>
-                            <div>Kaufpreis: <strong>{formatChf(financePrice)}</strong></div>
-                            <label>
-                                Eigenmittel ({eigenmittelProzent}%): {formatChf(eigenmittelBetrag)}
-                                <input
-                                    type="range"
-                                    min={20}
-                                    max={80}
-                                    step={5}
-                                    value={eigenmittelProzent}
-                                    onChange={(e) => setEigenmittelProzent(Number(e.target.value))}
-                                    style={{ width: "100%" }}
-                                />
-                            </label>
-                            <div>Hypothek: <strong>{formatChf(hypothekBetrag)}</strong></div>
-                            <label>
-                                Bruttoeinkommen / Jahr (CHF):
-                                <input
-                                    type="number"
-                                    value={bruttoEinkommen}
-                                    onChange={(e) => setBruttoEinkommen(Number(e.target.value) || 0)}
-                                    style={{ width: "100%", padding: "6px", marginTop: "4px", backgroundColor: "#262626", color: "#fff", border: "1px solid #333", borderRadius: "6px" }}
-                                />
-                            </label>
-                            <div>Kalk. Kosten / Jahr: <strong>{formatChf(kalkulatorischeKostenJahr)}</strong></div>
-                            <div>
-                                Tragbarkeit (Richtwert maximal 33.3%):{" "}
-                                <strong style={{ color: tragbarkeitProzent <= 33.3 ? "#4ade80" : "#f87171" }}>
-                                    {tragbarkeitProzent.toFixed(1)}%
-                                </strong>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Metallbau-Richtofferte Modal inkl. Bauplan-/Ausschreibungs-OCR */}
-            {metalCalcInserat && (
-                <div
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.7)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        zIndex: 999
-                    }}
-                >
-                    <div style={{ backgroundColor: "#1a1a1a", padding: "20px", borderRadius: "10px", width: "100%", maxWidth: "460px", color: "#fff" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h3 style={{ margin: 0 }}>Metallbau – {metalCalcInserat.title}</h3>
-                            <button type="button" onClick={() => setMetalCalcInserat(null)} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer" }}>
-                                <X size={18} />
-                            </button>
-                        </div>
-
-                        <div
-                            style={{
-                                marginTop: "12px",
-                                padding: "10px",
-                                borderRadius: "8px",
-                                border: "1px dashed #6366f1",
-                                backgroundColor: "#1e1b2e",
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: "8px",
-                                flexWrap: "wrap"
-                            }}
-                        >
-                            <span style={{ fontSize: "12px", color: "#c7d2fe" }}>
-                                <Sparkles size={13} style={{ display: "inline", marginRight: "4px" }} />
-                                Bauplan / Ausschreibung per OCR auslesen
-                            </span>
-                            <label
-                                style={{
-                                    padding: "5px 10px",
-                                    borderRadius: "6px",
-                                    backgroundColor: "#4f46e5",
-                                    color: "#fff",
-                                    fontSize: "11px",
-                                    fontWeight: "bold",
-                                    cursor: "pointer"
-                                }}
-                            >
-                                {metalOcrLoading ? "Analysiere..." : "PDF / Plan laden"}
-                                <input
-                                    type="file"
-                                    accept=".pdf,.txt,.png,.jpg,.jpeg"
-                                    style={{ display: "none" }}
-                                    onChange={(e) => {
-                                        handleMetalPlanOcrUpload(e.target.files?.[0]);
-                                        e.target.value = "";
-                                    }}
-                                />
-                            </label>
-                            {metalOcrStatus && (
-                                <div style={{ width: "100%", fontSize: "11px", color: "#4ade80" }}>
-                                    {metalOcrStatus}
-                                </div>
-                            )}
-                        </div>
-
-                        <form onSubmit={handleSubmitMetalOfferLead} style={{ marginTop: "12px", display: "grid", gap: "10px", fontSize: "13px" }}>
-                            <label>
-                                Leistung
-                                <select value={metalService} onChange={(e) => setMetalService(e.target.value)} style={{ width: "100%", padding: "6px", marginTop: "4px", backgroundColor: "#262626", color: "#fff", border: "1px solid #333", borderRadius: "6px" }}>
-                                    <option value="Balkongeländer SIA 358">Balkongeländer SIA 358</option>
-                                    <option value="Aussentreppe / Podest">Aussentreppe / Podest</option>
-                                    <option value="Einfahrtstor & Sichtschutz">Einfahrtstor & Sichtschutz</option>
-                                </select>
-                            </label>
-                            <label>
-                                Material
-                                <select value={metalMaterial} onChange={(e) => setMetalMaterial(e.target.value)} style={{ width: "100%", padding: "6px", marginTop: "4px", backgroundColor: "#262626", color: "#fff", border: "1px solid #333", borderRadius: "6px" }}>
-                                    <option value="Stahl feuerverzinkt">Stahl feuerverzinkt</option>
-                                    <option value="Chromstahl / Inox">Chromstahl / Inox</option>
-                                    <option value="Stahl + Verbundglas">Stahl + Verbundglas</option>
-                                </select>
-                            </label>
-                            <label>
-                                Laufmeter (lfm)
-                                <input
-                                    type="number"
-                                    min={1}
-                                    value={metalLfm}
-                                    onChange={(e) => setMetalLfm(Number(e.target.value) || 0)}
-                                    style={{ width: "100%", padding: "6px", marginTop: "4px", backgroundColor: "#262626", color: "#fff", border: "1px solid #333", borderRadius: "6px" }}
-                                />
-                            </label>
-                            <label>
-                                Montage
-                                <select value={metalMontage} onChange={(e) => setMetalMontage(e.target.value)} style={{ width: "100%", padding: "6px", marginTop: "4px", backgroundColor: "#262626", color: "#fff", border: "1px solid #333", borderRadius: "6px" }}>
-                                    <option value="Inkl. Montage vor Ort">Inkl. Montage vor Ort</option>
-                                    <option value="Nur Lieferung ab Werk">Nur Lieferung ab Werk</option>
-                                </select>
-                            </label>
-                            <div>Richtpreis: <strong>{formatChf(calculateMetalOfferPrice())}</strong></div>
-                            <button type="submit" style={{ padding: "8px 14px", borderRadius: "6px", border: "none", backgroundColor: "#e62b2b", color: "#fff", fontWeight: "bold", cursor: "pointer" }}>
-                                Als Lead speichern
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Buchungs-Modal */}
-            {bookingInserat && (
-                <div className="modal-backdrop" role="dialog" aria-modal="true">
+            {isInfoPopupOpen && (
+                <div className="modal-backdrop">
                     <div className="modal-card">
                         <div className="modal-header">
-                            <div>
-                                <h3>Termin buchen</h3>
-                                <p>
-                                    {bookingInserat.title} ({bookingInserat.ort})
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={closeBookingModal}
-                                aria-label="Modal schliessen"
-                            >
+                            <h3>Mitteilungen</h3>
+                            <button type="button" onClick={closeInfoPopup}>
                                 <X size={18} />
                             </button>
                         </div>
-
-                        <form onSubmit={handleCreateBooking} className="booking-form">
-                            <label>
-                                Buchungsart
-                                <select
-                                    value={bookingForm.bookingType}
-                                    onChange={(e) =>
-                                        setBookingForm((prev) => ({
-                                            ...prev,
-                                            bookingType: e.target.value
-                                        }))
-                                    }
-                                >
-                                    <option value="Besichtigung">Besichtigung vor Ort</option>
-                                    <option value="Beratung">Immobilien- &amp; Finanzierungsberatung</option>
-                                    <option value="Metallbau-Termin">Metallbau / SIA-358-Termin</option>
-                                </select>
-                            </label>
-
-                            <div className="form-row-2">
-                                <label>
-                                    Name / Firma *
-                                    <input
-                                        type="text"
-                                        required
-                                        value={bookingForm.customerName}
-                                        onChange={(e) =>
-                                            setBookingForm((prev) => ({
-                                                ...prev,
-                                                customerName: e.target.value
-                                            }))
-                                        }
-                                        placeholder="z. B. Marco Conti"
-                                    />
-                                </label>
-
-                                <label>
-                                    E-Mail *
-                                    <input
-                                        type="email"
-                                        required
-                                        value={bookingForm.email}
-                                        onFocus={handleOnFocus}
-                                        onBlur={handleBlur}
-                                        onChange={(e) =>
-                                            setBookingForm((prev) => ({
-                                                ...prev,
-                                                email: e.target.value
-                                            }))
-                                        }
-                                        placeholder="name@beispiel.ch"
-                                    />
-                                </label>
-                            </div>
-
-                            <div className="form-row-3">
-                                <label>
-                                    Telefon
-                                    <input
-                                        type="tel"
-                                        value={bookingForm.phone}
-                                        onFocus={handleOnFocus}
-                                        onBlur={handleBlur}
-                                        onChange={(e) =>
-                                            setBookingForm((prev) => ({
-                                                ...prev,
-                                                phone: e.target.value
-                                            }))
-                                        }
-                                        placeholder="+41 79 000 00 00"
-                                    />
-                                </label>
-
-                                <label>
-                                    Wunschdatum *
-                                    <input
-                                        type="date"
-                                        required
-                                        value={bookingForm.date}
-                                        onChange={(e) =>
-                                            setBookingForm((prev) => ({
-                                                ...prev,
-                                                date: e.target.value
-                                            }))
-                                        }
-                                    />
-                                </label>
-
-                                <label>
-                                    Uhrzeit
-                                    <input
-                                        type="time"
-                                        value={bookingForm.time}
-                                        onChange={(e) =>
-                                            setBookingForm((prev) => ({
-                                                ...prev,
-                                                time: e.target.value
-                                            }))
-                                        }
-                                    />
-                                </label>
-                            </div>
-
-                            <label>
-                                Notiz / Fragen
-                                <textarea
-                                    rows={3}
-                                    value={bookingForm.notes}
-                                    onChange={(e) =>
-                                        setBookingForm((prev) => ({
-                                            ...prev,
-                                            notes: e.target.value
-                                        }))
-                                    }
-                                    placeholder="Wünsche zur Besichtigung, Geländer oder Unterlagen..."
-                                />
-                            </label>
-
-                            <label className="checkbox-inline">
-                                <input
-                                    type="checkbox"
-                                    checked={bookingForm.createLead}
-                                    onChange={(e) =>
-                                        setBookingForm((prev) => ({
-                                            ...prev,
-                                            createLead: e.target.checked
-                                        }))
-                                    }
-                                />
-                                Buchung gleichzeitig als Lead im Makler-System erfassen
-                            </label>
-
-                            <div className="modal-actions">
-                                <button
-                                    type="button"
-                                    className="btn-secondary"
-                                    onClick={closeBookingModal}
-                                >
-                                    Abbrechen
-                                </button>
-                                <button type="submit" className="btn-primary">
-                                    Buchung verbindlich eintragen
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Benachrichtigungs-Modal */}
-            {isInfoPopupOpen && (
-                <div
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.7)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        zIndex: 999
-                    }}
-                >
-                    <div style={{ backgroundColor: "#1a1a1a", padding: "20px", borderRadius: "10px", width: "100%", maxWidth: "460px", color: "#fff" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <h3 style={{ margin: 0 }}>Meldungen ({notifications.length})</h3>
-                            <button type="button" onClick={closeInfoPopup} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer" }}>
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div style={{ marginTop: "12px", maxHeight: "280px", overflowY: "auto", display: "grid", gap: "8px" }}>
+                        <ul>
                             {notifications.map((n) => (
-                                <div key={n.id} style={{ padding: "10px", backgroundColor: "#222", borderRadius: "6px", fontSize: "12px" }}>
+                                <li key={n.id}>
                                     <strong>{n.title}</strong> ({n.createdAt})
-                                    <div>{n.text}</div>
-                                </div>
+                                    <p>{n.text}</p>
+                                </li>
                             ))}
-                        </div>
+                        </ul>
                     </div>
                 </div>
             )}
