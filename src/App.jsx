@@ -421,7 +421,6 @@ function MainContent() {
                         <Route path="/galeria" element={<Galeria lang={language} />} />
                         <Route path="/aboutus" element={<AboutUs lang={language} />} />
                         <Route path="/sitemap" element={<Sitemap lang={language} />} />
-                        <Route path="/calculatori" element={<Imobiliacalculatori lang={language} />} />
                         <Route path="/kontakte" element={<Kontakte lang={language} />} />
                         <Route path="/impressum" element={<Impressumpage lang={language} />} />
                         <Route path="/privacy" element={<Privacy lang={language} />} />
@@ -440,6 +439,18 @@ function MainContent() {
                                 </ProtectedRoute>
                             }
                         />
+
+
+                        <Route
+                            path="/calculatori"
+                            element={
+                                <ProtectedRoute adminOnly onRequireAuth={openAuthModal}>
+                                    <Imobiliacalculatori lang={language} />
+                                </ProtectedRoute>
+                            }
+                        />
+
+
                         <Route
                             path="/imobilieninserate"
                             element={

@@ -1298,6 +1298,7 @@ export default function ImmobilienInseratePage({ lang = "de" }) {
                                     <button type="button" onClick={handleOpenAndScrollToCompare}>
                                         Vergleich anzeigen
                                     </button>
+
                                     <button type="button" onClick={handleCopyCompareLink}>
                                         Link kopieren
                                     </button>
