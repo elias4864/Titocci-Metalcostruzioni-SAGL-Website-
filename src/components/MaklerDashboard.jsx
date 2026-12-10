@@ -56,6 +56,10 @@ const formatChf = (num) =>
     }).format(num || 0);
 
 const OWNER_OPTIONS = ["Leitung / Admin", "Makler Tessin", "Metallbau-Offerte"];
+const STATUS_OPTIONS = ["Aktiv", "Reserviert", "Verkauft", "Entwurf"];
+const LEAD_STATUS_OPTIONS = ["Neu", "In Prüfung", "Besichtigung", "Abgeschlossen", "Abgesagt"];
+const ZIMMER_OPTIONS = ["2.5 Zimmer", "3.5 Zimmer", "4.5 Zimmer", "5.5 Zimmer", "6.5+ Zimmer", "Gewerbe / Halle"];
+const TAG_OPTIONS = ["Neu", "Exklusiv", "SIA-358 Fokus", "Renditeobjekt", "Seesicht", "Sanierung"];
 const DOC_CATEGORIES = [
     "Exposé-PDF",
     "Grundriss / Bauplan",
@@ -127,6 +131,12 @@ export default function MaklerDashboard({
     const bulkImportInputRef = useRef(null);
     const leadImportInputRef = useRef(null);
     const backupImportInputRef = useRef(null);
+    const exposeOcrInputRef = useRef(null);
+    const formImageInputRef = useRef(null);
+    const formDocInputRef = useRef(null);
+    const leadOcrInputRef = useRef(null);
+    const editImageInputRef = useRef(null);
+    const editDocInputRef = useRef(null);
 
     const scrollToCompareTable = () => {
         setActiveTab("vergleich");
@@ -728,11 +738,11 @@ export default function MaklerDashboard({
                 <title>Titocci Objektvergleich</title>
                 <style>
                     body { font-family: Arial, sans-serif; color: #111; padding: 28px; }
-                    h1 { margin: 0 0 4px; color: #b91c1c; font-size: 20px; }
+                    h1 { margin: 0 0 4px; color: #1d4ed8; font-size: 20px; }
                     p { margin: 0 0 18px; color: #555; font-size: 12px; }
                     table { width: 100%; border-collapse: collapse; font-size: 12px; }
                     th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; vertical-align: top; }
-                    th { background: #f3f4f6; }
+                    th { background: #eff6ff; }
                 </style>
             </head>
             <body>
@@ -770,534 +780,495 @@ export default function MaklerDashboard({
         return matchesStatus && matchesQuery;
     });
 
-    const handleExportCsv = () => {
-        const headers = [
-            "Rang",
-            "Titel",
-            "Ort",
-            "Preis",
-            "Preis_m2",
-            "Zimmer",
-            "Flaeche",
-            "Status",
-            "SIA_358",
-            "Metallbau_Notiz",
-            "Metallbau_Budget_CHF"
-        ];
-        const rows = filteredInserate.map((item) => [
-            item.rank,
-            item.title,
-            item.ort,
-            item.preis,
-            item.pricePerSqm ?? "",
-            item.zimmer,
-            item.flaeche,
-            item.status || "Aktiv",
-            item.hasSiaReport ? "Vorhanden" : "Offen",
-            item.metallbauNote || "Geländer SIA 358",
-            parseNumber(item.metallbauBudget)
-        ]);
-        const csvContent =
-            "\uFEFF" +
-            [headers, ...rows]
-                .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(";"))
-                .join("\n");
-
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `titocci-inserate-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
-    };
-
     const filteredLeads = leads.filter((lead) => {
-        if (leadStatusFilter === "alle") return true;
-        if (leadStatusFilter === "faellig") {
-            return (
-                lead.followUpDate &&
-                lead.followUpDate <= todayIso &&
-                lead.status !== "Abgeschlossen" &&
-                lead.status !== "Abgesagt"
-            );
+        const st = lead.status || "Neu";
+        return leadStatusFilter === "alle" || st === leadStatusFilter;
+    });
+
+    const statusBadgeClass = (status) => {
+        switch (status) {
+            case "Aktiv":
+                return "bg-emerald-50 text-emerald-700 border-emerald-200";
+            case "Reserviert":
+                return "bg-amber-50 text-amber-700 border-amber-200";
+            case "Verkauft":
+                return "bg-slate-100 text-slate-700 border-slate-300";
+            default:
+                return "bg-blue-50 text-blue-700 border-blue-200";
         }
-        return (lead.status || "Neu") === leadStatusFilter;
-    });
-
-    const tabBtnStyle = (tabKey) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "6px",
-        padding: "9px 15px",
-        borderRadius: "6px",
-        border: activeTab === tabKey ? "1px solid #e62b2b" : "1px solid #383838",
-        backgroundColor: activeTab === tabKey ? "#381414" : "#222",
-        color: activeTab === tabKey ? "#ff7b7b" : "#ccc",
-        fontWeight: "bold",
-        fontSize: "13px",
-        cursor: "pointer"
-    });
-
-    const actionBtnStyle = {
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "6px",
-        padding: "7px 12px",
-        borderRadius: "6px",
-        border: "1px solid #383838",
-        backgroundColor: "#222",
-        color: "#ddd",
-        fontSize: "12px",
-        fontWeight: "bold",
-        cursor: "pointer"
-    };
-
-    const inputStyle = {
-        width: "100%",
-        backgroundColor: "#262626",
-        border: "1px solid #3d3d3d",
-        borderRadius: "6px",
-        padding: "9px 12px",
-        color: "#fff",
-        fontSize: "13px",
-        outline: "none",
-        boxSizing: "border-box"
-    };
-
-    const labelStyle = {
-        display: "block",
-        fontSize: "12px",
-        color: "#aaa",
-        marginBottom: "6px",
-        fontWeight: "bold"
     };
 
     return (
-        <div
-            style={{
-                backgroundColor: "#161616",
-                border: "1px solid #2d2d2d",
-                borderRadius: "14px",
-                padding: "24px",
-                marginBottom: "32px",
-                boxShadow: "0 12px 36px rgba(0,0,0,0.4)"
-            }}
-        >
+        <div className="space-y-6 text-slate-900">
+            {/* Hidden File Inputs für Imports / OCR */}
+            <input
+                ref={bulkImportInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                    handleBulkImportInserate(e.target.files?.[0]);
+                    e.target.value = "";
+                }}
+            />
+            <input
+                ref={leadImportInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                    handleBulkImportLeads(e.target.files?.[0]);
+                    e.target.value = "";
+                }}
+            />
+            <input
+                ref={backupImportInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                    handleImportJsonBackup(e.target.files?.[0]);
+                    e.target.value = "";
+                }}
+            />
+
+            {/* Feedback-Toast */}
             {feedback && (
                 <div
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "10px 14px",
-                        marginBottom: "16px",
-                        borderRadius: "8px",
-                        fontSize: "13px",
-                        fontWeight: "bold",
-                        backgroundColor: feedback.type === "error" ? "#381414" : "#14331e",
-                        border: feedback.type === "error" ? "1px solid #e62b2b" : "1px solid #22c55e",
-                        color: feedback.type === "error" ? "#ff8b8b" : "#4ade80"
-                    }}
+                    role="status"
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
+                        feedback.type === "error"
+                            ? "border-blue-300 bg-blue-50 text-blue-900"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    }`}
                 >
-                    {feedback.type === "error" ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-                    <span>{feedback.text}</span>
+                    <div className="flex items-center gap-2">
+                        {feedback.type === "error" ? (
+                            <AlertCircle className="h-4 w-4 shrink-0 text-blue-700" />
+                        ) : (
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        )}
+                        <span>{feedback.text}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setFeedback(null)}
+                        className="rounded p-1 hover:bg-black/5"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
                 </div>
             )}
 
-            {/* Header */}
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "14px",
-                    paddingBottom: "18px",
-                    borderBottom: "1px solid #262626"
-                }}
-            >
+            {/* Header & Backup-Toolbar */}
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
                 <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span
-                            style={{
-                                backgroundColor: "#b91c1c",
-                                color: "#fff",
-                                fontSize: "11px",
-                                fontWeight: "bold",
-                                padding: "3px 8px",
-                                borderRadius: "4px"
-                            }}
-                        >
-                            MAKLER-PORTAL &amp; CRM
-                        </span>
-                        <h2 style={{ margin: 0, fontSize: "1.4rem", color: "#fff" }}>
-                            {isIt ? "Cockpit Agente Immobiliare" : "Makler- & Verwaltungscockpit"}
-                        </h2>
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
+                        <Building2 className="h-4 w-4" />
+                        <span>Titocci Metalcostruzioni SAGL • Makler- & SIA-358-Cockpit</span>
                     </div>
-                    <p style={{ margin: "4px 0 0", color: "#888", fontSize: "13px" }}>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-900">
+                        {isIt ? "Gestione Immobiliare & Clienti" : "Immobilien-, Lead- & Metallbau-Verwaltung"}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
                         {isIt
-                            ? "Gestisci annunci, confronti, ranking utenti, lead e note Titocci."
-                            : "Verwalten Sie Objekte, Direktvergleiche, User-Ranking, Leads und Titocci-Metallbaunotizen."}
+                            ? "Gestisci annunci, valutazioni, documenti SIA 358 e richieste."
+                            : "Objekte bewerten, Exposés per OCR erfassen, SIA-358-Prüfberichte verwalten und Leads nachverfolgen."}
                     </p>
                 </div>
 
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button type="button" onClick={() => setActiveTab("inserate")} style={tabBtnStyle("inserate")}>
-                        <Building2 size={15} />
-                        {isIt ? `Annunci (${totalCount})` : `Inserate (${totalCount})`}
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => bulkImportInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>Excel/CSV Import</span>
                     </button>
-                    <button type="button" onClick={() => setActiveTab("neu")} style={tabBtnStyle("neu")}>
-                        <PlusCircle size={15} />
-                        {isIt ? "Nuovo annuncio" : "Neues Inserat"}
+                    <button
+                        type="button"
+                        onClick={handleExportJsonBackup}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>JSON Backup</span>
                     </button>
-                    <button type="button" onClick={scrollToCompareTable} style={tabBtnStyle("vergleich")}>
-                        <Trophy size={15} />
-                        {isIt
-                            ? `Confronto (${selectedCompareIds.length || comparePool.length})`
-                            : `Vergleich (${selectedCompareIds.length || comparePool.length})`}
+                    <button
+                        type="button"
+                        onClick={() => backupImportInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>JSON Laden</span>
                     </button>
-                    <button type="button" onClick={() => setActiveTab("leads")} style={tabBtnStyle("leads")}>
-                        <Users size={15} />
-                        {isIt ? `Lead (${leads.length})` : `Leads (${leads.length})`}
-                        {dueLeadsCount > 0 && (
-                            <span
-                                style={{
-                                    backgroundColor: "#b91c1c",
-                                    color: "#fff",
-                                    fontSize: "10px",
-                                    padding: "1px 6px",
-                                    borderRadius: "999px"
-                                }}
-                            >
-                                {dueLeadsCount}
-                            </span>
-                        )}
+                    <button
+                        type="button"
+                        onClick={handleExportSqliteBackup}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                    >
+                        <Database className="h-3.5 w-3.5" />
+                        <span>SQLite Export</span>
                     </button>
                 </div>
             </div>
 
             {/* KPI-Leiste */}
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                    gap: "12px",
-                    marginTop: "18px",
-                    marginBottom: "20px"
-                }}
-            >
-                <div style={{ backgroundColor: "#1e1e1e", border: "1px solid #2c2c2c", borderRadius: "10px", padding: "12px 14px" }}>
-                    <div style={{ fontSize: "11px", color: "#888" }}>PORTFOLIO-VOLUMEN</div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#fff", marginTop: "4px" }}>
-                        {formatChf(totalVolume)}
-                    </div>
-                    <div style={{ fontSize: "11px", color: "#4ade80", marginTop: "2px" }}>
-                        {activeCount} Aktiv • {reservedCount} Res. • {soldCount} Verkauft
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="text-xs font-medium text-slate-500">Portfolio-Volumen ({totalCount} Objekte)</div>
+                    <div className="mt-1 text-xl font-bold text-slate-900">{formatChf(totalVolume)}</div>
+                    <div className="mt-1 text-xs text-slate-500">
+                        {activeCount} Aktiv • {reservedCount} Reserviert • {soldCount} Verkauft
                     </div>
                 </div>
 
-                <div style={{ backgroundColor: "#1e1e1e", border: "1px solid #2c2c2c", borderRadius: "10px", padding: "12px 14px" }}>
-                    <div style={{ fontSize: "11px", color: "#888" }}>METALLBAU-POTENZIAL</div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#fca5a5", marginTop: "4px" }}>
-                        {formatChf(totalMetallbauPotential)}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="text-xs font-medium text-slate-500">Metallbau-Potenzial (SIA 358)</div>
+                    <div className="mt-1 text-xl font-bold text-blue-700">{formatChf(totalMetallbauPotential)}</div>
+                    <div className="mt-1 text-xs text-slate-500">Geschätztes Auftragsvolumen</div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="text-xs font-medium text-slate-500">Offene Interessenten / Leads</div>
+                    <div className="mt-1 text-xl font-bold text-slate-900">
+                        {openLeadsCount} <span className="text-sm font-normal text-slate-500">von {leads.length}</span>
                     </div>
-                    <div style={{ fontSize: "11px", color: "#aaa", marginTop: "2px" }}>
-                        {inserate.filter((i) => i.documents?.some((d) => d.category === "SIA-358-Prüfbericht")).length}/{totalCount} mit SIA-358-Bericht
+                    <div className="mt-1 text-xs text-amber-700">
+                        {dueLeadsCount > 0 ? `${dueLeadsCount} Follow-up(s) fällig` : "Keine überfälligen Follow-ups"}
                     </div>
                 </div>
 
-                <div style={{ backgroundColor: "#1e1e1e", border: "1px solid #2c2c2c", borderRadius: "10px", padding: "12px 14px" }}>
-                    <div style={{ fontSize: "11px", color: "#888" }}>TOP-RANKING OBJEKT</div>
-                    <div style={{ fontSize: "0.95rem", fontWeight: "bold", color: "#facc15", marginTop: "4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-500">Top-Objekt im Ranking</span>
+                        <Trophy className="h-4 w-4 text-amber-500" />
+                    </div>
+                    <div className="mt-1 truncate text-base font-bold text-slate-900">
                         {topRankedItem ? topRankedItem.title : "–"}
                     </div>
-                    <div style={{ fontSize: "11px", color: "#aaa", marginTop: "2px" }}>
-                        {topRankedItem ? `Score ${topRankedItem.rankingScore} • ${topRankedItem.avgRating} ★` : "Keine Objekte"}
-                    </div>
-                </div>
-
-                <div style={{ backgroundColor: "#1e1e1e", border: "1px solid #2c2c2c", borderRadius: "10px", padding: "12px 14px" }}>
-                    <div style={{ fontSize: "11px", color: "#888" }}>OFFENE LEADS &amp; FOLLOW-UPS</div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: "bold", color: "#fff", marginTop: "4px" }}>
-                        {openLeadsCount} offen
-                    </div>
-                    <div style={{ fontSize: "11px", color: dueLeadsCount > 0 ? "#f87171" : "#aaa", marginTop: "2px" }}>
-                        {dueLeadsCount > 0 ? `${dueLeadsCount} Follow-up(s) fällig` : "Keine überfälligen Termine"}
-                    </div>
+                    <button
+                        type="button"
+                        onClick={scrollToCompareTable}
+                        className="mt-1 text-xs font-semibold text-blue-700 hover:underline"
+                    >
+                        {topRankedItem
+                            ? `Score ${topRankedItem.rankingScore} • Vergleich öffnen →`
+                            : "Objekte vergleichen →"}
+                    </button>
                 </div>
             </div>
 
-            {/* TAB 1: INSERATE */}
+            {/* Haupt-Navigation (Tabs) */}
+            <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                {[
+                    { id: "inserate", label: `Objekte & Bewertungen (${totalCount})`, icon: Building2 },
+                    { id: "neu", label: "Neues Inserat + OCR", icon: PlusCircle },
+                    { id: "vergleich", label: `Vergleich (${comparePool.length})`, icon: Trophy },
+                    { id: "leads", label: `Interessenten / Leads (${leads.length})`, icon: Users }
+                ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = activeTab === tab.id;
+                    return (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                                active
+                                    ? "bg-blue-700 text-white shadow-sm"
+                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            }`}
+                        >
+                            <Icon className="h-4 w-4" />
+                            <span>{tab.label}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* TAB 1: INSERATE & BEWERTUNGEN */}
             {activeTab === "inserate" && (
-                <div>
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "10px",
-                            marginBottom: "16px"
-                        }}
-                    >
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", flex: 1, minWidth: "260px" }}>
-                            <div style={{ position: "relative", flex: 1, minWidth: "180px" }}>
-                                <Search
-                                    size={14}
-                                    style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#777" }}
-                                />
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={isIt ? "Cerca titolo, luogo, nota..." : "Titel, Ort oder Metallbau-Notiz suchen..."}
-                                    style={{ ...inputStyle, paddingLeft: "30px" }}
-                                />
-                            </div>
-
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                                style={{ ...inputStyle, width: "auto" }}
-                            >
-                                <option value="alle">Alle Status</option>
-                                <option value="Aktiv">Aktiv</option>
-                                <option value="Reserviert">Reserviert</option>
-                                <option value="Verkauft">Verkauft</option>
-                                <option value="Entwurf">Entwurf</option>
-                            </select>
-
-                            <select
-                                value={sortBy}
-                                onChange={(e) => setSortBy(e.target.value)}
-                                style={{ ...inputStyle, width: "auto" }}
-                            >
-                                <option value="ranking">Sortieren: Ranking-Score</option>
-                                <option value="rating">Sortieren: Bewertung ★</option>
-                                <option value="votes">Sortieren: Stimmen</option>
-                                <option value="pricePerSqm">Sortieren: Preis / m²</option>
-                            </select>
+                <div className="space-y-4">
+                    {/* Filter-, Such- und Sortier-Leiste */}
+                    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+                        <div className="relative flex-1">
+                            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Objekt, Ort oder SIA-358-Notiz suchen..."
+                                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-blue-600 focus:outline-none"
+                            />
                         </div>
 
-                        {/* Import / Export / Backup */}
-                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                            <input
-                                ref={bulkImportInputRef}
-                                type="file"
-                                accept=".xlsx,.xls,.csv"
-                                style={{ display: "none" }}
-                                onChange={(e) => {
-                                    handleBulkImportInserate(e.target.files?.[0]);
-                                    e.target.value = "";
-                                }}
-                            />
-                            <input
-                                ref={backupImportInputRef}
-                                type="file"
-                                accept=".json"
-                                style={{ display: "none" }}
-                                onChange={(e) => {
-                                    handleImportJsonBackup(e.target.files?.[0]);
-                                    e.target.value = "";
-                                }}
-                            />
-                            <button type="button" onClick={() => bulkImportInputRef.current?.click()} style={actionBtnStyle}>
-                                <Upload size={14} /> Excel/CSV
-                            </button>
-                            <button type="button" onClick={handleExportCsv} style={actionBtnStyle}>
-                                <Download size={14} /> CSV
-                            </button>
-                            <button type="button" onClick={handleExportJsonBackup} style={actionBtnStyle}>
-                                <Save size={14} /> JSON
-                            </button>
-                            <button type="button" onClick={() => backupImportInputRef.current?.click()} style={actionBtnStyle}>
-                                <Upload size={14} /> Restore
-                            </button>
-                            <button type="button" onClick={handleExportSqliteBackup} style={actionBtnStyle}>
-                                <Database size={14} /> SQLite
-                            </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                aria-label="Status filtern"
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
+                            >
+                                <option value="alle">Alle Status ({totalCount})</option>
+                                {STATUS_OPTIONS.map((st) => (
+                                    <option key={st} value={st}>
+                                        {st}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <div className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2">
+                                <ArrowUpDown className="h-4 w-4 text-slate-500" />
+                                <select
+                                    aria-label="Sortierung wählen"
+                                    value={sortBy}
+                                    onChange={(e) => setSortBy(e.target.value)}
+                                    className="bg-transparent text-sm text-slate-700 focus:outline-none"
+                                >
+                                    <option value="ranking">Ranking-Score</option>
+                                    <option value="rating">Beste Bewertung (★)</option>
+                                    <option value="votes">Meiste Stimmen</option>
+                                    <option value="pricePerSqm">Preis / m² (aufsteigend)</option>
+                                </select>
+                            </div>
+
+                            {selectedCompareIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={scrollToCompareTable}
+                                    className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                                >
+                                    Auswahl vergleichen ({selectedCompareIds.length}/4)
+                                </button>
+                            )}
                         </div>
                     </div>
 
+                    {/* Objekt-Karten */}
                     {filteredInserate.length === 0 ? (
-                        <div style={{ padding: "28px", textAlign: "center", color: "#888", backgroundColor: "#1c1c1c", borderRadius: "10px" }}>
-                            Keine passenden Inserate gefunden.
+                        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                            Keine Inserate für diese Filterauswahl gefunden.
                         </div>
                     ) : (
-                        <div style={{ display: "grid", gap: "12px" }}>
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                             {filteredInserate.map((item) => {
-                                const isCompared = selectedCompareIds.includes(item.id);
+                                const isSelectedCompare = selectedCompareIds.includes(item.id);
                                 return (
                                     <div
                                         key={item.id}
-                                        style={{
-                                            backgroundColor: "#1d1d1d",
-                                            border: isCompared ? "1px solid #e62b2b" : "1px solid #2e2e2e",
-                                            borderRadius: "10px",
-                                            padding: "14px 16px",
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "flex-start",
-                                            flexWrap: "wrap",
-                                            gap: "14px"
-                                        }}
+                                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300"
                                     >
-                                        <div style={{ display: "flex", gap: "14px", flex: 1, minWidth: "260px" }}>
-                                            {item.image && (
-                                                <img
-                                                    src={item.image}
-                                                    alt={item.title}
-                                                    style={{ width: "86px", height: "86px", objectFit: "cover", borderRadius: "8px", flexShrink: 0 }}
-                                                />
-                                            )}
-                                            <div style={{ flex: 1 }}>
-                                                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                                    <span style={{ fontSize: "11px", fontWeight: "bold", color: "#facc15", backgroundColor: "#2d2611", padding: "2px 7px", borderRadius: "4px" }}>
-                                                        #{item.rank} • Score {item.rankingScore}
+                                        <div>
+                                            {/* Kopfzeile mit Rang, Titel, Vergleich-Checkbox */}
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex items-start gap-3">
+                                                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
+                                                        #{item.rank}
                                                     </span>
-                                                    <strong style={{ color: "#fff", fontSize: "15px" }}>{item.title}</strong>
-                                                    <span style={{ fontSize: "12px", color: "#999" }}>• {item.ort}</span>
-                                                    <span
-                                                        style={{
-                                                            display: "inline-flex",
-                                                            alignItems: "center",
-                                                            gap: "4px",
-                                                            fontSize: "11px",
-                                                            padding: "2px 7px",
-                                                            borderRadius: "4px",
-                                                            backgroundColor: item.hasSiaReport ? "#14331e" : "#332712",
-                                                            color: item.hasSiaReport ? "#4ade80" : "#fbbf24"
-                                                        }}
-                                                    >
-                                                        <ShieldCheck size={12} />
-                                                        {item.hasSiaReport ? "SIA-358 OK" : "SIA-358 offen"}
-                                                    </span>
-                                                </div>
-
-                                                <div style={{ marginTop: "6px", fontSize: "13px", color: "#ddd" }}>
-                                                    <strong>{item.preis}</strong>
-                                                    {item.pricePerSqm && (
-                                                        <span style={{ color: "#999" }}>
-                                                            {" "}
-                                                            (CHF {item.pricePerSqm.toLocaleString("de-CH")}/m²)
-                                                        </span>
-                                                    )}{" "}
-                                                    • {item.zimmer} • {item.flaeche}
-                                                </div>
-
-                                                <div style={{ marginTop: "6px", fontSize: "12px", color: "#fca5a5" }}>
-                                                    Metallbau: {item.metallbauNote || "–"}
-                                                    {parseNumber(item.metallbauBudget) > 0 && (
-                                                        <strong> ({formatChf(parseNumber(item.metallbauBudget))})</strong>
-                                                    )}
-                                                </div>
-
-                                                {/* Bewertung & Vergleichs-Checkbox */}
-                                                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "8px" }}>
-                                                    <div style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                                                        {[1, 2, 3, 4, 5].map((starVal) => (
-                                                            <button
-                                                                key={starVal}
-                                                                type="button"
-                                                                onClick={() => handleUserScore(item.id, starVal, 0)}
-                                                                style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: starVal <= Math.round(item.avgRating) ? "#facc15" : "#555" }}
-                                                                title={`${starVal} Sterne`}
-                                                            >
-                                                                <Star size={14} fill={starVal <= Math.round(item.avgRating) ? "#facc15" : "none"} />
-                                                            </button>
-                                                        ))}
-                                                        <span style={{ fontSize: "11px", color: "#aaa", marginLeft: "4px" }}>
-                                                            {item.avgRating} ({item.totalVotes})
-                                                        </span>
+                                                    <div>
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <h3 className="text-base font-bold text-slate-900">
+                                                                {item.title}
+                                                            </h3>
+                                                            {item.tag && (
+                                                                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                                                                    {item.tag}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="text-xs text-slate-500">
+                                                            {item.ort} • {item.zimmer} • {item.flaeche}
+                                                        </p>
                                                     </div>
+                                                </div>
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleUserScore(item.id, null, 1)}
-                                                        style={{ ...actionBtnStyle, padding: "3px 8px", fontSize: "11px" }}
-                                                    >
-                                                        <ThumbsUp size={12} /> +1
-                                                    </button>
-
-                                                    {userRatings[item.id] && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleResetRating(item.id)}
-                                                            style={{ ...actionBtnStyle, padding: "3px 8px", fontSize: "11px" }}
-                                                        >
-                                                            <RotateCcw size={12} /> Reset
-                                                        </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleCompareSelection(item.id)}
+                                                    title="Für Vergleich vormerken (max. 4)"
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                                >
+                                                    {isSelectedCompare ? (
+                                                        <CheckSquare className="h-4 w-4 text-blue-700" />
+                                                    ) : (
+                                                        <Square className="h-4 w-4 text-slate-400" />
                                                     )}
+                                                    <span>Vergleich</span>
+                                                </button>
+                                            </div>
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => toggleCompareSelection(item.id)}
-                                                        style={{
-                                                            ...actionBtnStyle,
-                                                            padding: "3px 8px",
-                                                            fontSize: "11px",
-                                                            borderColor: isCompared ? "#e62b2b" : "#383838",
-                                                            color: isCompared ? "#ff8b8b" : "#ccc"
-                                                        }}
-                                                    >
-                                                        {isCompared ? <CheckSquare size={12} /> : <Square size={12} />}
-                                                        Vergleichen
-                                                    </button>
+                                            {/* Preis & Kennzahlen */}
+                                            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+                                                <div>
+                                                    <span className="text-slate-500">Kaufpreis</span>
+                                                    <div className="mt-0.5 font-bold text-slate-900">{item.preis}</div>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500">Preis / m²</span>
+                                                    <div className="mt-0.5 font-bold text-slate-900">
+                                                        {item.pricePerSqm
+                                                            ? `CHF ${item.pricePerSqm.toLocaleString("de-CH")}`
+                                                            : "–"}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <span className="text-slate-500">Score</span>
+                                                    <div className="mt-0.5 font-bold text-blue-700">
+                                                        {item.rankingScore} / 100
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        {/* Rechte Steuerungsleiste */}
-                                        <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: "175px" }}>
-                                            <select
-                                                value={item.status || "Aktiv"}
-                                                onChange={(e) => onUpdateStatus?.(item.id, e.target.value)}
-                                                style={{ ...inputStyle, padding: "6px 8px", fontSize: "12px" }}
-                                            >
-                                                <option value="Aktiv">Status: Aktiv</option>
-                                                <option value="Reserviert">Status: Reserviert</option>
-                                                <option value="Verkauft">Status: Verkauft</option>
-                                                <option value="Entwurf">Status: Entwurf</option>
-                                            </select>
-
-                                            <select
-                                                value={item.verantwortlich || OWNER_OPTIONS[0]}
-                                                onChange={(e) => onAssignOwner?.(item.id, e.target.value)}
-                                                style={{ ...inputStyle, padding: "6px 8px", fontSize: "12px" }}
-                                            >
-                                                {OWNER_OPTIONS.map((opt) => (
-                                                    <option key={opt} value={opt}>
-                                                        {opt}
-                                                    </option>
-                                                ))}
-                                            </select>
-
-                                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                            {/* SIA 358 & Metallbau-Hinweis */}
+                                            <div className="mt-3 flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                                                <div className="flex items-start gap-2">
+                                                    <ShieldCheck
+                                                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                                            item.hasSiaReport ? "text-emerald-600" : "text-amber-600"
+                                                        }`}
+                                                    />
+                                                    <div>
+                                                        <div className="font-semibold text-slate-800">
+                                                            {item.hasSiaReport
+                                                                ? "SIA-358-Prüfbericht hinterlegt"
+                                                                : "SIA-358-Prüfung ausstehend"}
+                                                            {item.metallbauBudget > 0 &&
+                                                                ` • Budget: ${formatChf(item.metallbauBudget)}`}
+                                                        </div>
+                                                        <div className="mt-0.5 text-slate-600">
+                                                            {item.metallbauNote || "Keine Metallbau-Notiz"}
+                                                        </div>
+                                                    </div>
+                                                </div>
                                                 {typeof onOpenMetallbauOfferte === "function" && (
                                                     <button
                                                         type="button"
                                                         onClick={() => onOpenMetallbauOfferte(item)}
-                                                        style={{ ...actionBtnStyle, flex: 1, justifyContent: "center", borderColor: "#7f1d1d", color: "#fca5a5" }}
-                                                        title="In Metallbau-Kalkulator übernehmen"
+                                                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
                                                     >
-                                                        <Wrench size={13} /> Offerte
+                                                        <Wrench className="h-3.5 w-3.5" />
+                                                        <span>Offerte</span>
                                                     </button>
                                                 )}
+                                            </div>
+
+                                            {/* Bewertung & Votes */}
+                                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                                <div className="flex items-center gap-1">
+                                                    {[1, 2, 3, 4, 5].map((starVal) => {
+                                                        const filled =
+                                                            (item.userStars ?? Math.round(item.avgRating)) >= starVal;
+                                                        return (
+                                                            <button
+                                                                key={starVal}
+                                                                type="button"
+                                                                onClick={() => handleUserScore(item.id, starVal, 0)}
+                                                                title={`${starVal} Sterne vergeben`}
+                                                                className="rounded p-0.5 hover:scale-110"
+                                                            >
+                                                                <Star
+                                                                    className={`h-4 w-4 ${
+                                                                        filled
+                                                                            ? "fill-amber-400 text-amber-400"
+                                                                            : "text-slate-300"
+                                                                    }`}
+                                                                />
+                                                            </button>
+                                                        );
+                                                    })}
+                                                    <span className="ml-1 text-xs font-semibold text-slate-700">
+                                                        {item.avgRating} ({item.totalVotes})
+                                                    </span>
+                                                </div>
+
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUserScore(item.id, null, 1)}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                                                    >
+                                                        <ThumbsUp className="h-3.5 w-3.5" />
+                                                        <span>+1 Stimme</span>
+                                                    </button>
+                                                    {userRatings[item.id] && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleResetRating(item.id)}
+                                                            title="Eigene Bewertung zurücksetzen"
+                                                            className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-50"
+                                                        >
+                                                            <RotateCcw className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Dropdowns (Status & Zuständigkeit) + Aktions-Buttons */}
+                                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <select
+                                                    aria-label="Objektstatus ändern"
+                                                    value={item.status || "Aktiv"}
+                                                    onChange={(e) => {
+                                                        const nextStatus = e.target.value;
+                                                        onUpdateStatus?.(item.id, nextStatus);
+                                                        onUpdateInserat?.(item.id, { ...item, status: nextStatus });
+                                                        showFeedback("success", `Status auf "${nextStatus}" geändert`);
+                                                    }}
+                                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:outline-none ${statusBadgeClass(
+                                                        item.status || "Aktiv"
+                                                    )}`}
+                                                >
+                                                    {STATUS_OPTIONS.map((st) => (
+                                                        <option key={st} value={st}>
+                                                            {st}
+                                                        </option>
+                                                    ))}
+                                                </select>
+
+                                                <select
+                                                    aria-label="Zuständigkeit zuweisen"
+                                                    value={item.verantwortlich || OWNER_OPTIONS[0]}
+                                                    onChange={(e) => {
+                                                        const nextOwner = e.target.value;
+                                                        onAssignOwner?.(item.id, nextOwner);
+                                                        onUpdateInserat?.(item.id, {
+                                                            ...item,
+                                                            verantwortlich: nextOwner
+                                                        });
+                                                        showFeedback("success", `Zugewiesen an: ${nextOwner}`);
+                                                    }}
+                                                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
+                                                >
+                                                    {OWNER_OPTIONS.map((owner) => (
+                                                        <option key={owner} value={owner}>
+                                                            {owner}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5">
                                                 <button
                                                     type="button"
                                                     onClick={() => setEditingInserat({ ...item })}
-                                                    style={{ ...actionBtnStyle, flex: 1, justifyContent: "center" }}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                                                 >
-                                                    <Pencil size={13} /> Edit
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                    <span>Bearbeiten</span>
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => onDeleteInserat?.(item.id)}
-                                                    style={{ ...actionBtnStyle, borderColor: "#5c1c1c", color: "#f87171" }}
+                                                    onClick={() => {
+                                                        onDeleteInserat?.(item.id);
+                                                        showFeedback("success", `Inserat "${item.title}" gelöscht`);
+                                                    }}
                                                     title="Inserat löschen"
+                                                    className="rounded-lg border border-blue-200 bg-blue-50 p-1.5 text-blue-700 hover:bg-blue-100"
                                                 >
-                                                    <Trash2 size={13} />
+                                                    <Trash2 className="h-3.5 w-3.5" />
                                                 </button>
                                             </div>
                                         </div>
@@ -1309,560 +1280,916 @@ export default function MaklerDashboard({
                 </div>
             )}
 
-            {/* TAB 2: NEUES INSERAT */}
+            {/* TAB 2: NEUES INSERAT + OCR & DOKUMENT-VAULT */}
             {activeTab === "neu" && (
-                <form onSubmit={handleCreateSubmit} style={{ display: "grid", gap: "14px" }}>
-                    <div
-                        style={{
-                            backgroundColor: "#1f1f1f",
-                            border: "1px dashed #444",
-                            borderRadius: "10px",
-                            padding: "14px",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            gap: "10px"
-                        }}
-                    >
+                <form
+                    onSubmit={handleCreateSubmit}
+                    className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                >
+                    <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
                         <div>
-                            <div style={{ color: "#fff", fontWeight: "bold", fontSize: "13px", display: "flex", alignItems: "center", gap: "6px" }}>
-                                <Sparkles size={15} color="#facc15" /> Exposé-OCR Auto-Fill (PDF / Bild)
-                            </div>
-                            <div style={{ color: "#888", fontSize: "12px" }}>
-                                {ocrSummary || "Laden Sie ein Exposé hoch, um Titel, Ort, Preis, Fläche und Metallbau-Hinweise auszulesen."}
-                            </div>
+                            <h3 className="text-lg font-bold text-slate-900">Neues Immobilien-Inserat erfassen</h3>
+                            <p className="text-xs text-slate-500">
+                                Optional PDF-Exposé hochladen – die Felder werden automatisch per OCR ausgefüllt.
+                            </p>
                         </div>
-                        <label style={{ ...actionBtnStyle, backgroundColor: "#2b1919", borderColor: "#b91c1c", color: "#ff9b9b" }}>
-                            <Upload size={14} />
-                            {ocrLoading ? "Analysiere..." : "Exposé per OCR einlesen"}
+
+                        <div className="flex items-center gap-2">
                             <input
+                                ref={exposeOcrInputRef}
                                 type="file"
                                 accept=".pdf,image/*"
-                                disabled={ocrLoading}
-                                style={{ display: "none" }}
+                                className="hidden"
                                 onChange={(e) => {
                                     handleExposeOcrUpload(e.target.files?.[0]);
                                     e.target.value = "";
                                 }}
                             />
-                        </label>
+                            <button
+                                type="button"
+                                disabled={ocrLoading}
+                                onClick={() => exposeOcrInputRef.current?.click()}
+                                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                            >
+                                <Sparkles className="h-4 w-4 text-amber-400" />
+                                <span>{ocrLoading ? "OCR analysiert..." : "Exposé per OCR auslesen"}</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
-                        <div>
-                            <label style={labelStyle}>Objekttitel *</label>
-                            <input type="text" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} placeholder="z. B. Attikawohnung mit Seesicht" style={inputStyle} />
+                    {ocrSummary && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                            {ocrSummary}
                         </div>
-                        <div>
-                            <label style={labelStyle}>Ort</label>
-                            <input type="text" value={formOrt} onChange={(e) => setFormOrt(e.target.value)} style={inputStyle} />
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        <div className="md:col-span-2">
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Objekttitel *</label>
+                            <input
+                                type="text"
+                                required
+                                value={formTitle}
+                                onChange={(e) => setFormTitle(e.target.value)}
+                                placeholder="z. B. Moderne Attikawohnung mit Panoramaterrasse"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
                         </div>
+
                         <div>
-                            <label style={labelStyle}>Kaufpreis (CHF)</label>
-                            <input type="text" value={formPreis} onChange={(e) => setFormPreis(e.target.value)} placeholder="1'250'000" style={inputStyle} />
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Ort / Region</label>
+                            <input
+                                type="text"
+                                value={formOrt}
+                                onChange={(e) => setFormOrt(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
                         </div>
+
                         <div>
-                            <label style={labelStyle}>Zimmer</label>
-                            <input type="text" value={formZimmer} onChange={(e) => setFormZimmer(e.target.value)} style={inputStyle} />
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Kaufpreis (CHF)</label>
+                            <input
+                                type="text"
+                                value={formPreis}
+                                onChange={(e) => setFormPreis(e.target.value)}
+                                placeholder="1'250'000"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
                         </div>
+
                         <div>
-                            <label style={labelStyle}>Fläche (m²)</label>
-                            <input type="text" value={formFlaeche} onChange={(e) => setFormFlaeche(e.target.value)} placeholder="135" style={inputStyle} />
-                        </div>
-                        <div>
-                            <label style={labelStyle}>Metallbau-Potenzial (CHF)</label>
-                            <input type="text" value={formMetallbauBudget} onChange={(e) => setFormMetallbauBudget(e.target.value)} placeholder="18'500" style={inputStyle} />
-                        </div>
-                        <div>
-                            <label style={labelStyle}>Status</label>
-                            <select value={formStatus} onChange={(e) => setFormStatus(e.target.value)} style={inputStyle}>
-                                <option value="Aktiv">Aktiv</option>
-                                <option value="Reserviert">Reserviert</option>
-                                <option value="Entwurf">Entwurf</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label style={labelStyle}>Verantwortlich</label>
-                            <select value={formVerantwortlich} onChange={(e) => setFormVerantwortlich(e.target.value)} style={inputStyle}>
-                                {OWNER_OPTIONS.map((opt) => (
-                                    <option key={opt} value={opt}>
-                                        {opt}
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Zimmer</label>
+                            <select
+                                value={formZimmer}
+                                onChange={(e) => setFormZimmer(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            >
+                                {ZIMMER_OPTIONS.map((z) => (
+                                    <option key={z} value={z}>
+                                        {z}
                                     </option>
                                 ))}
                             </select>
                         </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Wohnfläche (m²)</label>
+                            <input
+                                type="text"
+                                value={formFlaeche}
+                                onChange={(e) => setFormFlaeche(e.target.value)}
+                                placeholder="135"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Personen / Belegung</label>
+                            <input
+                                type="number"
+                                min="1"
+                                max="20"
+                                value={formPersonen}
+                                onChange={(e) => setFormPersonen(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Highlight-Tag</label>
+                            <select
+                                value={formTag}
+                                onChange={(e) => setFormTag(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            >
+                                {TAG_OPTIONS.map((t) => (
+                                    <option key={t} value={t}>
+                                        {t}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                            <select
+                                value={formStatus}
+                                onChange={(e) => setFormStatus(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            >
+                                {STATUS_OPTIONS.map((st) => (
+                                    <option key={st} value={st}>
+                                        {st}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Verantwortlich</label>
+                            <select
+                                value={formVerantwortlich}
+                                onChange={(e) => setFormVerantwortlich(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            >
+                                {OWNER_OPTIONS.map((o) => (
+                                    <option key={o} value={o}>
+                                        {o}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                Metallbau-Budget (CHF)
+                            </label>
+                            <input
+                                type="text"
+                                value={formMetallbauBudget}
+                                onChange={(e) => setFormMetallbauBudget(e.target.value)}
+                                placeholder="28'000"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div className="md:col-span-2 lg:col-span-3">
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                Metallbau- & SIA-358-Spezifikation
+                            </label>
+                            <input
+                                type="text"
+                                value={formMetallbauNote}
+                                onChange={(e) => setFormMetallbauNote(e.target.value)}
+                                placeholder="z. B. Glasgeländer Terrasse nach SIA 358, CNS V4A Handlauf"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
                     </div>
 
-                    <div>
-                        <label style={labelStyle}>Titocci Metallbau- &amp; SIA-358-Notiz</label>
-                        <input
-                            type="text"
-                            value={formMetallbauNote}
-                            onChange={(e) => setFormMetallbauNote(e.target.value)}
-                            placeholder="z. B. 24 lfm Balkongeländer Glas/Stahl nach SIA 358 + Aussentreppe"
-                            style={inputStyle}
-                        />
-                    </div>
-
-                    {/* Bilder & Dokumenten-Vault */}
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
-                        <div style={{ backgroundColor: "#1d1d1d", padding: "12px", borderRadius: "8px", border: "1px solid #2e2e2e" }}>
-                            <label style={labelStyle}>Objektbilder ({formImages.length})</label>
-                            <label style={actionBtnStyle}>
-                                <ImagePlus size={14} /> Bilder hinzufügen
+                    {/* Bilder & Dokumente Upload */}
+                    <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 md:grid-cols-2">
+                        <div className="rounded-xl border border-slate-200 p-4">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-800">
+                                    Objektbilder ({formImages.length})
+                                </span>
                                 <input
+                                    ref={formImageInputRef}
                                     type="file"
                                     accept="image/*"
                                     multiple
-                                    style={{ display: "none" }}
+                                    className="hidden"
                                     onChange={(e) => {
                                         handleFormImageUpload(e.target.files, false);
                                         e.target.value = "";
                                     }}
                                 />
-                            </label>
+                                <button
+                                    type="button"
+                                    onClick={() => formImageInputRef.current?.click()}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                    <ImagePlus className="h-3.5 w-3.5" />
+                                    <span>Fotos wählen</span>
+                                </button>
+                            </div>
+                            {formImages.length > 0 && (
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    {formImages.map((img, idx) => (
+                                        <div key={idx} className="relative h-14 w-14 overflow-hidden rounded-lg border">
+                                            <img src={img} alt="" className="h-full w-full object-cover" />
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setFormImages((prev) => prev.filter((_, i) => i !== idx))
+                                                }
+                                                className="absolute right-0.5 top-0.5 rounded bg-black/70 p-0.5 text-white"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
-                        <div style={{ backgroundColor: "#1d1d1d", padding: "12px", borderRadius: "8px", border: "1px solid #2e2e2e" }}>
-                            <label style={labelStyle}>Objekt-Vault Dokumente ({formDocuments.length})</label>
-                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                                <select value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "6px 8px", fontSize: "12px" }}>
-                                    {DOC_CATEGORIES.map((cat) => (
-                                        <option key={cat} value={cat}>
-                                            {cat}
-                                        </option>
-                                    ))}
-                                </select>
-                                <label style={actionBtnStyle}>
-                                    <FileText size={14} /> Datei(en)
+                        <div className="rounded-xl border border-slate-200 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-slate-800">
+                                    Objekt-Vault ({formDocuments.length})
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <select
+                                        value={docCategory}
+                                        onChange={(e) => setDocCategory(e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                                    >
+                                        {DOC_CATEGORIES.map((cat) => (
+                                            <option key={cat} value={cat}>
+                                                {cat}
+                                            </option>
+                                        ))}
+                                    </select>
                                     <input
+                                        ref={formDocInputRef}
                                         type="file"
                                         multiple
-                                        style={{ display: "none" }}
+                                        className="hidden"
                                         onChange={(e) => {
                                             handleFormDocumentUpload(e.target.files, docCategory, false);
                                             e.target.value = "";
                                         }}
                                     />
-                                </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => formDocInputRef.current?.click()}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        <span>Datei</span>
+                                    </button>
+                                </div>
                             </div>
+                            {formDocuments.length > 0 && (
+                                <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                                    {formDocuments.map((doc) => (
+                                        <li key={doc.id} className="flex items-center justify-between">
+                                            <span className="truncate">
+                                                [{doc.category}] {doc.name}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setFormDocuments((prev) => prev.filter((d) => d.id !== doc.id))
+                                                }
+                                                className="text-blue-700 hover:underline"
+                                            >
+                                                Entfernen
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <div className="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab("inserate")}
+                            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                            Abbrechen
+                        </button>
                         <button
                             type="submit"
-                            style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "8px",
-                                backgroundColor: "#b91c1c",
-                                color: "#fff",
-                                border: "none",
-                                borderRadius: "8px",
-                                padding: "10px 18px",
-                                fontWeight: "bold",
-                                cursor: "pointer"
-                            }}
+                            className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800"
                         >
-                            <Save size={15} /> Inserat speichern
+                            <Save className="h-4 w-4" />
+                            <span>Inserat speichern</span>
                         </button>
                     </div>
                 </form>
             )}
 
-            {/* TAB 3: VERGLEICH & RANKING */}
+            {/* TAB 3: OBJEKT-VERGLEICH */}
             {activeTab === "vergleich" && (
-                <div ref={compareTableRef}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
-                        <div style={{ fontSize: "13px", color: "#bbb" }}>
-                            Direktvergleich ({comparePool.length} Objekte) – wählen Sie im Tab „Inserate“ bis zu 4 Objekte aus.
+                <div
+                    ref={compareTableRef}
+                    className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 className="text-lg font-bold text-slate-900">
+                                Objekt- & Metallbau-Vergleich ({comparePool.length} Objekte)
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                                {selectedCompareIds.length > 0
+                                    ? "Zeigt Ihre manuell ausgewählten Vergleichsobjekte."
+                                    : "Zeigt automatisch die Top 3 Objekte nach Ranking-Score."}
+                            </p>
                         </div>
-                        <div style={{ display: "flex", gap: "8px" }}>
+
+                        <div className="flex items-center gap-2">
                             {selectedCompareIds.length > 0 && (
-                                <button type="button" onClick={() => setSelectedCompareIds([])} style={actionBtnStyle}>
-                                    <RotateCcw size={13} /> Auswahl zurücksetzen
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedCompareIds([])}
+                                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                    Auswahl zurücksetzen
                                 </button>
                             )}
-                            <button type="button" onClick={handlePrintCompareSheet} style={actionBtnStyle}>
-                                <Printer size={13} /> Vergleich drucken / PDF
+                            <button
+                                type="button"
+                                onClick={handlePrintCompareSheet}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                            >
+                                <Printer className="h-4 w-4" />
+                                <span>Vergleich drucken / PDF</span>
                             </button>
                         </div>
                     </div>
 
-                    <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", color: "#ddd" }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-sm">
                             <thead>
-                            <tr style={{ backgroundColor: "#222", textAlign: "left" }}>
-                                <th style={{ padding: "10px", borderBottom: "1px solid #333" }}>Kriterium</th>
+                            <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
+                                <th className="p-3">Kriterium</th>
                                 {comparePool.map((item) => (
-                                    <th key={item.id} style={{ padding: "10px", borderBottom: "1px solid #333", color: "#fff" }}>
+                                    <th key={item.id} className="p-3 font-bold text-slate-900">
                                         #{item.rank} {item.title}
                                     </th>
                                 ))}
                             </tr>
                             </thead>
-                            <tbody>
-                            {[
-                                ["Ort", (i) => i.ort],
-                                ["Kaufpreis", (i) => i.preis],
-                                ["Preis / m²", (i) => (i.pricePerSqm ? `CHF ${i.pricePerSqm.toLocaleString("de-CH")}/m²` : "–")],
-                                ["Zimmer / Fläche", (i) => `${i.zimmer} • ${i.flaeche}`],
-                                ["Ranking-Score", (i) => `${i.rankingScore} / 100 (${i.avgRating} ★)`],
-                                ["SIA-358-Status", (i) => (i.hasSiaReport ? "Prüfbericht vorhanden" : "Noch offen")],
-                                ["Metallbau-Notiz", (i) => i.metallbauNote || "–"],
-                                ["Metallbau-Budget", (i) => (parseNumber(i.metallbauBudget) > 0 ? formatChf(parseNumber(i.metallbauBudget)) : "–")]
-                            ].map(([label, getter]) => (
-                                <tr key={label}>
-                                    <td style={{ padding: "10px", borderBottom: "1px solid #2a2a2a", fontWeight: "bold", color: "#999" }}>
-                                        {label}
+                            <tbody className="divide-y divide-slate-100 text-xs">
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">Standort</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3">
+                                        {item.ort}
                                     </td>
-                                    {comparePool.map((item) => (
-                                        <td key={item.id} style={{ padding: "10px", borderBottom: "1px solid #2a2a2a" }}>
-                                            {getter(item)}
-                                        </td>
-                                    ))}
-                                </tr>
-                            ))}
+                                ))}
+                            </tr>
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">Kaufpreis</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3 font-bold text-slate-900">
+                                        {item.preis}
+                                    </td>
+                                ))}
+                            </tr>
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">Preis / m²</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3">
+                                        {item.pricePerSqm
+                                            ? `CHF ${item.pricePerSqm.toLocaleString("de-CH")}/m²`
+                                            : "–"}
+                                    </td>
+                                ))}
+                            </tr>
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">Zimmer / Fläche</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3">
+                                        {item.zimmer} • {item.flaeche}
+                                    </td>
+                                ))}
+                            </tr>
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">Bewertung & Score</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3">
+                                        {item.avgRating} ★ ({item.totalVotes} Stimmen) • Score {item.rankingScore}
+                                    </td>
+                                ))}
+                            </tr>
+                            <tr>
+                                <td className="p-3 font-semibold text-slate-600">SIA 358 & Metallbau</td>
+                                {comparePool.map((item) => (
+                                    <td key={item.id} className="p-3">
+                                            <span
+                                                className={`inline-block rounded px-2 py-0.5 font-semibold ${
+                                                    item.hasSiaReport
+                                                        ? "bg-emerald-50 text-emerald-700"
+                                                        : "bg-amber-50 text-amber-700"
+                                                }`}
+                                            >
+                                                {item.hasSiaReport ? "SIA-358 OK" : "Prüfung offen"}
+                                            </span>
+                                        <div className="mt-1 text-slate-600">{item.metallbauNote}</div>
+                                    </td>
+                                ))}
+                            </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             )}
 
-            {/* TAB 4: LEADS */}
+            {/* TAB 4: INTERESSENTEN / LEADS */}
             {activeTab === "leads" && (
-                <div style={{ display: "grid", gap: "18px" }}>
-                    <form onSubmit={handleAddLeadSubmit} style={{ backgroundColor: "#1d1d1d", border: "1px solid #2e2e2e", borderRadius: "10px", padding: "16px", display: "grid", gap: "12px" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                            <strong style={{ color: "#fff", fontSize: "14px" }}>Neuen Interessenten erfassen</strong>
-                            <div style={{ display: "flex", gap: "6px" }}>
-                                <input
-                                    ref={leadImportInputRef}
-                                    type="file"
-                                    accept=".xlsx,.xls,.csv"
-                                    style={{ display: "none" }}
-                                    onChange={(e) => {
-                                        handleBulkImportLeads(e.target.files?.[0]);
-                                        e.target.value = "";
-                                    }}
-                                />
-                                <label style={actionBtnStyle}>
-                                    <Sparkles size={13} />
-                                    {leadOcrLoading ? "Lese Karte..." : "Visitenkarte OCR"}
-                                    <input
-                                        type="file"
-                                        accept=".pdf,image/*"
-                                        disabled={leadOcrLoading}
-                                        style={{ display: "none" }}
-                                        onChange={(e) => {
-                                            handleLeadOcrUpload(e.target.files?.[0]);
-                                            e.target.value = "";
-                                        }}
-                                    />
-                                </label>
-                                <button type="button" onClick={() => leadImportInputRef.current?.click()} style={actionBtnStyle}>
-                                    <Upload size={13} /> Excel/CSV
-                                </button>
-                            </div>
-                        </div>
-
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" }}>
-                            <div>
-                                <label style={labelStyle}>Name / Firma *</label>
-                                <input type="text" value={leadName} onChange={(e) => setLeadName(e.target.value)} style={inputStyle} />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>E-Mail *</label>
-                                <input ref={emailInputRef} type="email" value={leadEmail} onChange={handleEmailChange} style={inputStyle} />
-                                {emailError && <div style={{ color: "#f87171", fontSize: "11px", marginTop: "4px" }}>{emailError}</div>}
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Telefon</label>
-                                <input type="text" value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} placeholder="+41 79 000 00 00" style={inputStyle} />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Objekt</label>
-                                <select value={leadObjekt} onChange={(e) => setLeadObjekt(e.target.value)} style={inputStyle}>
-                                    <option value="">Allgemeine Anfrage</option>
-                                    {inserate.map((i) => (
-                                        <option key={i.id} value={i.title}>
-                                            {i.title}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Follow-up Datum</label>
-                                <input type="date" value={leadFollowUp} onChange={(e) => setLeadFollowUp(e.target.value)} style={inputStyle} />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Notiz</label>
-                                <input type="text" value={leadNote} onChange={(e) => setLeadNote(e.target.value)} placeholder="Besichtigung / Offerte" style={inputStyle} />
-                            </div>
-                        </div>
-
-                        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                            <button
-                                type="submit"
-                                style={{ backgroundColor: "#b91c1c", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 16px", fontWeight: "bold", cursor: "pointer" }}
-                            >
-                                Lead hinzufügen
-                            </button>
-                        </div>
-                    </form>
-
-                    {/* Lead-Filter & Liste */}
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                        <select value={leadStatusFilter} onChange={(e) => setLeadStatusFilter(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
-                            <option value="alle">Alle Leads ({leads.length})</option>
-                            <option value="faellig">Fällige Follow-ups ({dueLeadsCount})</option>
-                            <option value="Neu">Neu</option>
-                            <option value="In Prüfung">In Prüfung</option>
-                            <option value="Besichtigung">Besichtigung</option>
-                            <option value="Abgeschlossen">Abgeschlossen</option>
-                        </select>
-                    </div>
-
-                    <div style={{ display: "grid", gap: "10px" }}>
-                        {filteredLeads.map((lead) => {
-                            const isDue =
-                                lead.followUpDate &&
-                                lead.followUpDate <= todayIso &&
-                                lead.status !== "Abgeschlossen" &&
-                                lead.status !== "Abgesagt";
-
-                            return (
-                                <div
-                                    key={lead.id}
-                                    style={{
-                                        backgroundColor: "#1d1d1d",
-                                        border: isDue ? "1px solid #dc2626" : "1px solid #2e2e2e",
-                                        borderRadius: "10px",
-                                        padding: "12px 16px",
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "center",
-                                        flexWrap: "wrap",
-                                        gap: "12px"
-                                    }}
-                                >
-                                    <div>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                            <strong style={{ color: "#fff" }}>{lead.name}</strong>
-                                            <span style={{ fontSize: "12px", color: "#999" }}>{lead.email} • {lead.phone}</span>
-                                            {lead.followUpDate && (
-                                                <span
-                                                    style={{
-                                                        display: "inline-flex",
-                                                        alignItems: "center",
-                                                        gap: "4px",
-                                                        fontSize: "11px",
-                                                        padding: "2px 7px",
-                                                        borderRadius: "4px",
-                                                        backgroundColor: isDue ? "#381414" : "#262626",
-                                                        color: isDue ? "#f87171" : "#bbb"
-                                                    }}
-                                                >
-                                                    <CalendarClock size={12} /> Follow-up: {lead.followUpDate}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div style={{ fontSize: "12px", color: "#ccc", marginTop: "4px" }}>
-                                            Objekt: <strong>{lead.objektTitle}</strong> • {lead.note}
-                                        </div>
-                                    </div>
-
-                                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                                        <a href={buildLeadMailtoHref(lead)} style={{ ...actionBtnStyle, textDecoration: "none" }}>
-                                            <Mail size={13} /> E-Mail
-                                        </a>
-                                        <select
-                                            value={lead.status || "Neu"}
-                                            onChange={(e) => onUpdateLeadStatus?.(lead.id, e.target.value)}
-                                            style={{ ...inputStyle, width: "auto", padding: "6px 8px", fontSize: "12px" }}
-                                        >
-                                            <option value="Neu">Neu</option>
-                                            <option value="In Prüfung">In Prüfung</option>
-                                            <option value="Besichtigung">Besichtigung</option>
-                                            <option value="Abgeschlossen">Abgeschlossen</option>
-                                            <option value="Abgesagt">Abgesagt</option>
-                                        </select>
-                                        {typeof onAssignLeadOwner === "function" && (
-                                            <select
-                                                value={lead.verantwortlich || OWNER_OPTIONS[0]}
-                                                onChange={(e) => onAssignLeadOwner(lead.id, e.target.value)}
-                                                style={{ ...inputStyle, width: "auto", padding: "6px 8px", fontSize: "12px" }}
-                                            >
-                                                {OWNER_OPTIONS.map((opt) => (
-                                                    <option key={opt} value={opt}>
-                                                        {opt}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
-
-            {/* EDIT MODAL */}
-            {editingInserat && (
-                <div
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.75)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        padding: "16px",
-                        zIndex: 1000
-                    }}
-                >
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    {/* Linke Spalte: Neuer Lead + OCR */}
                     <form
-                        onSubmit={handleSaveEditInserat}
-                        style={{
-                            backgroundColor: "#1a1a1a",
-                            border: "1px solid #383838",
-                            borderRadius: "12px",
-                            padding: "20px",
-                            width: "100%",
-                            maxWidth: "620px",
-                            maxHeight: "90vh",
-                            overflowY: "auto",
-                            display: "grid",
-                            gap: "12px"
-                        }}
+                        onSubmit={handleAddLeadSubmit}
+                        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1"
                     >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <strong style={{ color: "#fff", fontSize: "16px" }}>Inserat bearbeiten</strong>
-                            <button type="button" onClick={() => setEditingInserat(null)} style={{ background: "none", border: "none", color: "#aaa", cursor: "pointer" }}>
-                                <X size={18} />
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-base font-bold text-slate-900">Neuen Lead erfassen</h3>
+                            <input
+                                ref={leadOcrInputRef}
+                                type="file"
+                                accept=".pdf,image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                    handleLeadOcrUpload(e.target.files?.[0]);
+                                    e.target.value = "";
+                                }}
+                            />
+                            <button
+                                type="button"
+                                disabled={leadOcrLoading}
+                                onClick={() => leadOcrInputRef.current?.click()}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                            >
+                                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                                <span>{leadOcrLoading ? "Liest..." : "Visitenkarte OCR"}</span>
                             </button>
-                        </div>
-
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                            <div>
-                                <label style={labelStyle}>Titel</label>
-                                <input
-                                    type="text"
-                                    value={editingInserat.title || ""}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, title: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Ort</label>
-                                <input
-                                    type="text"
-                                    value={editingInserat.ort || ""}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, ort: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Preis</label>
-                                <input
-                                    type="text"
-                                    value={editingInserat.preis || ""}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, preis: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Fläche</label>
-                                <input
-                                    type="text"
-                                    value={editingInserat.flaeche || ""}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, flaeche: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Metallbau-Potenzial (CHF)</label>
-                                <input
-                                    type="text"
-                                    value={editingInserat.metallbauBudget ?? ""}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, metallbauBudget: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Status</label>
-                                <select
-                                    value={editingInserat.status || "Aktiv"}
-                                    onChange={(e) => setEditingInserat({ ...editingInserat, status: e.target.value })}
-                                    style={inputStyle}
-                                >
-                                    <option value="Aktiv">Aktiv</option>
-                                    <option value="Reserviert">Reserviert</option>
-                                    <option value="Verkauft">Verkauft</option>
-                                    <option value="Entwurf">Entwurf</option>
-                                </select>
-                            </div>
                         </div>
 
                         <div>
-                            <label style={labelStyle}>Metallbau-Notiz</label>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Name / Firma *</label>
                             <input
                                 type="text"
-                                value={editingInserat.metallbauNote || ""}
-                                onChange={(e) => setEditingInserat({ ...editingInserat, metallbauNote: e.target.value })}
-                                style={inputStyle}
+                                required
+                                value={leadName}
+                                onChange={(e) => setLeadName(e.target.value)}
+                                placeholder="Marco Bernasconi"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                             />
                         </div>
 
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                            <label style={actionBtnStyle}>
-                                <ImagePlus size={14} /> + Bilder ({editingInserat.gallery?.length || (editingInserat.image ? 1 : 0)})
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    style={{ display: "none" }}
-                                    onChange={(e) => {
-                                        handleFormImageUpload(e.target.files, true);
-                                        e.target.value = "";
-                                    }}
-                                />
-                            </label>
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">E-Mail *</label>
+                            <input
+                                ref={emailInputRef}
+                                type="email"
+                                required
+                                value={leadEmail}
+                                onChange={handleEmailChange}
+                                placeholder="kunde@beispiel.ch"
+                                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                                    emailError ? "border-blue-600 bg-blue-50/40" : "border-slate-300 focus:border-blue-600"
+                                }`}
+                            />
+                            {emailError && <p className="mt-1 text-xs text-blue-700">{emailError}</p>}
+                        </div>
 
-                            <select value={editDocCategory} onChange={(e) => setEditDocCategory(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "6px 8px", fontSize: "12px" }}>
-                                {DOC_CATEGORIES.map((cat) => (
-                                    <option key={cat} value={cat}>
-                                        {cat}
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Telefon</label>
+                            <input
+                                type="text"
+                                value={leadPhone}
+                                onChange={(e) => setLeadPhone(e.target.value)}
+                                placeholder="+41 79 000 00 00"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Interessiertes Objekt</label>
+                            <select
+                                value={leadObjekt}
+                                onChange={(e) => setLeadObjekt(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            >
+                                <option value="">-- Objekt wählen --</option>
+                                {inserate.map((ins) => (
+                                    <option key={ins.id} value={ins.title}>
+                                        {ins.title} ({ins.ort})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Follow-up Datum</label>
+                            <input
+                                type="date"
+                                value={leadFollowUp}
+                                onChange={(e) => setLeadFollowUp(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">Notiz</label>
+                            <textarea
+                                rows={2}
+                                value={leadNote}
+                                onChange={(e) => setLeadNote(e.target.value)}
+                                placeholder="Wünsche zu Besichtigung oder Metallbau..."
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                            />
+                        </div>
+
+                        <button
+                            type="submit"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+                        >
+                            <PlusCircle className="h-4 w-4" />
+                            <span>Interessent speichern</span>
+                        </button>
+                    </form>
+
+                    {/* Rechte Spalte: Lead-Liste */}
+                    <div className="space-y-4 lg:col-span-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <select
+                                aria-label="Lead-Status filtern"
+                                value={leadStatusFilter}
+                                onChange={(e) => setLeadStatusFilter(e.target.value)}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
+                            >
+                                <option value="alle">Alle Lead-Status ({leads.length})</option>
+                                {LEAD_STATUS_OPTIONS.map((st) => (
+                                    <option key={st} value={st}>
+                                        {st}
                                     </option>
                                 ))}
                             </select>
 
-                            <label style={actionBtnStyle}>
-                                <FileText size={14} /> + Dokument ({editingInserat.documents?.length || 0})
-                                <input
-                                    type="file"
-                                    multiple
-                                    style={{ display: "none" }}
-                                    onChange={(e) => {
-                                        handleFormDocumentUpload(e.target.files, editDocCategory, true);
-                                        e.target.value = "";
-                                    }}
-                                />
-                            </label>
+                            <button
+                                type="button"
+                                onClick={() => leadImportInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>Leads Excel/CSV Import</span>
+                            </button>
                         </div>
 
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
-                            <button type="button" onClick={() => setEditingInserat(null)} style={actionBtnStyle}>
+                        {filteredLeads.length === 0 ? (
+                            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                                Keine Interessenten in dieser Ansicht vorhanden.
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {filteredLeads.map((lead) => {
+                                    const isOverdue =
+                                        lead.followUpDate &&
+                                        lead.followUpDate <= todayIso &&
+                                        lead.status !== "Abgeschlossen" &&
+                                        lead.status !== "Abgesagt";
+                                    return (
+                                        <div
+                                            key={lead.id}
+                                            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                                        >
+                                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <h4 className="font-bold text-slate-900">{lead.name}</h4>
+                                                        {isOverdue && (
+                                                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                                                <CalendarClock className="h-3 w-3" />
+                                                                Follow-up fällig ({lead.followUpDate})
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-slate-500">
+                                                        {lead.email} • {lead.phone} • Objekt:{" "}
+                                                        <strong className="text-slate-700">{lead.objektTitle}</strong>
+                                                    </p>
+                                                    {lead.note && (
+                                                        <p className="mt-1.5 text-xs text-slate-600">{lead.note}</p>
+                                                    )}
+                                                </div>
+
+                                                <a
+                                                    href={buildLeadMailtoHref(lead)}
+                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                                >
+                                                    <Mail className="h-3.5 w-3.5 text-blue-700" />
+                                                    <span>Antworten</span>
+                                                </a>
+                                            </div>
+
+                                            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                                                <select
+                                                    aria-label="Lead-Status ändern"
+                                                    value={lead.status || "Neu"}
+                                                    onChange={(e) => {
+                                                        onUpdateLeadStatus?.(lead.id, e.target.value);
+                                                        showFeedback("success", `Lead-Status auf "${e.target.value}" gesetzt`);
+                                                    }}
+                                                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                                                >
+                                                    {LEAD_STATUS_OPTIONS.map((st) => (
+                                                        <option key={st} value={st}>
+                                                            {st}
+                                                        </option>
+                                                    ))}
+                                                </select>
+
+                                                <select
+                                                    aria-label="Lead-Verantwortlichen zuweisen"
+                                                    value={lead.verantwortlich || OWNER_OPTIONS[0]}
+                                                    onChange={(e) => {
+                                                        onAssignLeadOwner?.(lead.id, e.target.value);
+                                                        showFeedback("success", `Lead zugewiesen an: ${e.target.value}`);
+                                                    }}
+                                                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                                                >
+                                                    {OWNER_OPTIONS.map((owner) => (
+                                                        <option key={owner} value={owner}>
+                                                            {owner}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL: INSERAT BEARBEITEN */}
+            {editingInserat && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <form
+                        onSubmit={handleSaveEditInserat}
+                        className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 className="text-lg font-bold text-slate-900">Inserat bearbeiten</h3>
+                            <button
+                                type="button"
+                                onClick={() => setEditingInserat(null)}
+                                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="sm:col-span-2">
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Objekttitel *</label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={editingInserat.title || ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, title: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Ort</label>
+                                <input
+                                    type="text"
+                                    value={editingInserat.ort || ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, ort: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Kaufpreis</label>
+                                <input
+                                    type="text"
+                                    value={editingInserat.preis || ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, preis: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Zimmer</label>
+                                <select
+                                    value={editingInserat.zimmer || ZIMMER_OPTIONS[2]}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, zimmer: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    {ZIMMER_OPTIONS.map((z) => (
+                                        <option key={z} value={z}>
+                                            {z}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Fläche</label>
+                                <input
+                                    type="text"
+                                    value={editingInserat.flaeche || ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, flaeche: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                                <select
+                                    value={editingInserat.status || "Aktiv"}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, status: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    {STATUS_OPTIONS.map((st) => (
+                                        <option key={st} value={st}>
+                                            {st}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">Verantwortlich</label>
+                                <select
+                                    value={editingInserat.verantwortlich || OWNER_OPTIONS[0]}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, verantwortlich: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                >
+                                    {OWNER_OPTIONS.map((o) => (
+                                        <option key={o} value={o}>
+                                            {o}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                    Metallbau-Budget (CHF)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editingInserat.metallbauBudget ?? ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({
+                                            ...prev,
+                                            metallbauBudget: e.target.value
+                                        }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                    Metallbau- & SIA-358-Notiz
+                                </label>
+                                <input
+                                    type="text"
+                                    value={editingInserat.metallbauNote || ""}
+                                    onChange={(e) =>
+                                        setEditingInserat((prev) => ({ ...prev, metallbauNote: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Fotos & Dokumente im Edit-Modal */}
+                        <div className="space-y-3 border-t border-slate-100 pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-slate-800">
+                                    Fotos & Dokumente ({(editingInserat.documents || []).length} Dateien)
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                        ref={editImageInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            handleFormImageUpload(e.target.files, true);
+                                            e.target.value = "";
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => editImageInputRef.current?.click()}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
+                                    >
+                                        <ImagePlus className="h-3.5 w-3.5" />
+                                        <span>+ Foto</span>
+                                    </button>
+
+                                    <select
+                                        value={editDocCategory}
+                                        onChange={(e) => setEditDocCategory(e.target.value)}
+                                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                                    >
+                                        {DOC_CATEGORIES.map((cat) => (
+                                            <option key={cat} value={cat}>
+                                                {cat}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        ref={editDocInputRef}
+                                        type="file"
+                                        multiple
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            handleFormDocumentUpload(e.target.files, editDocCategory, true);
+                                            e.target.value = "";
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => editDocInputRef.current?.click()}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        <span>+ Dokument</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {Array.isArray(editingInserat.documents) && editingInserat.documents.length > 0 && (
+                                <ul className="space-y-1 rounded-lg bg-slate-50 p-2.5 text-xs">
+                                    {editingInserat.documents.map((doc) => (
+                                        <li key={doc.id} className="flex items-center justify-between">
+                                            <span>
+                                                <strong>[{doc.category}]</strong> {doc.name}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setEditingInserat((prev) => ({
+                                                        ...prev,
+                                                        documents: prev.documents.filter((d) => d.id !== doc.id)
+                                                    }))
+                                                }
+                                                className="text-blue-700 hover:underline"
+                                            >
+                                                Löschen
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                            <button
+                                type="button"
+                                onClick={() => setEditingInserat(null)}
+                                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            >
                                 Abbrechen
                             </button>
                             <button
                                 type="submit"
-                                style={{ backgroundColor: "#b91c1c", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 16px", fontWeight: "bold", cursor: "pointer" }}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
                             >
-                                Änderungen speichern
+                                <Save className="h-4 w-4" />
+                                <span>Änderungen speichern</span>
                             </button>
                         </div>
                     </form>
